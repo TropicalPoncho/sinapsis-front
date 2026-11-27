@@ -4,6 +4,11 @@
 cerrado (04-13 UAT 3, 04.1-07 y Fase 5). No abrir v2 antes: el cambio de milestone archiva las
 carpetas de fases y reinicia STATE.
 
+**Enmienda 2026-11-26:** cuentas, invitaciones, permisos y vínculos con aceptación **se adelantaron a la Fase 4.2 de v1.0**
+(`.planning/phases/04.2-cuentas-y-carga-desde-la-web/04.2-CONTEXT.md`, D-54..D-62), por decisión del dueño. ADR-M2-1, M2-3 y M2-5
+quedan reemplazadas por esa fase; M2-2 sigue (Better Auth, D-54) y M2-3 cambia (solicitudes en tabla privada, no `estado` en
+`vinculos`). Las fases 1, 2, 4 y 5 de abajo pasan a la 4.2; para el milestone 2 quedan las imágenes en R2 (M2-6) y lo que no entre en la 4.2.
+
 **Objetivo:** que lxs creadxrs carguen y mantengan su propia parte de la red (entidades, obras,
 eventos, vínculos, imágenes), empezando por el dueño como único usuario, y que las agrupaciones
 sumen integrantes por invitación y aceptación.
