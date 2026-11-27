@@ -21,6 +21,8 @@ const HOME: EstadoRed = { enfocado: null, red: null, prof: null, semilla: null, 
 // Misma referencia siempre: dejar la red borra lo sumado sin invalidar el memo de la escena.
 const SIN_GUARDAR: string[] = []
 
+const esPrivada = (p: string) => /^\/(panel|invitacion)(\/|$)/.test(p)
+
 const limiteDe = () => {
   const n = Number(new URLSearchParams(window.location.search).get('limite'))
   return Number.isInteger(n) && n >= 5 && n <= 200 ? n : LIMITE_HOME
@@ -48,7 +50,13 @@ export default function Shell() {
   // Respaldo del historial sin Navigation API (D-51): URLs por `idx` de history.state. Con la API no se usa.
   const urlsRef = useRef<(string | undefined)[]>([])
 
-  const estadoUrl = useMemo(() => estadoDesdeUrl(pathname, search), [pathname, search])
+  // Rutas privadas (/panel, /invitacion): no son Vistas. La red de atrás se queda en la última Vista no privada (HOME si
+  // se entró directo), guardada con el mismo ajuste durante el render que `sumados`.
+  const privada = esPrivada(pathname)
+  const pedido = useMemo(() => estadoDesdeUrl(pathname, search), [pathname, search])
+  const [ultimaRed, setUltimaRed] = useState<EstadoRed>(HOME)
+  if (!privada && ultimaRed !== pedido) setUltimaRed(pedido)
+  const estadoUrl = privada ? ultimaRed : pedido
   const idx = useMemo(() => (ady ? indexarSlugs([...ady.nodos.values()]) : null), [ady])
 
   // Slug inexistente: cae a la home (Pitfall 5).
@@ -72,6 +80,12 @@ export default function Shell() {
   const cargar = useCallback(() => { cargarAdyacencia().then(setAdy).catch(() => setErrTopo(true)) }, [])
   useEffect(() => { cargar() }, [cargar])
   const reintentar = () => { olvidarTopologia(); setErrTopo(false); cargar() }
+  // Al salir de una ruta privada la topología se vuelve a pedir: lo editado en el panel se ve sin recargar la página.
+  const previoRef = useRef(pathname)
+  useEffect(() => {
+    if (esPrivada(previoRef.current) && !esPrivada(pathname)) { olvidarTopologia(); cargar() }
+    previoRef.current = pathname
+  }, [pathname, cargar])
 
   // ponytail: para saber adelante/atrás alcanza history.state propio; la Navigation API solo se lee para el historial (D-51).
   useEffect(() => {

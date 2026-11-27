@@ -1,8 +1,8 @@
 // VIST-04: la topología se pide una sola vez y todas las Vistas se resuelven sobre este índice.
 // Explorar la red no dispara ninguna petición.
-// ponytail: sin revalidación y sin invalidación. Una edición en la base se ve al recargar la
-// página, que es lo correcto para una red curada que cambia poco. El día que haya edición en vivo,
-// acá entra un ETag contra /api/topologia (D-19, D-20).
+// ponytail: sin revalidación por pedido. Una edición propia se ve al salir del panel, porque el Shell
+// olvida y vuelve a pedir la topología (Fase 4.2); la de otra persona, al recargar la página. Techo: sin
+// ETag, cada salida del panel baja el dump entero. Salida: un ETag contra /api/topologia (D-19, D-20).
 
 import { construirAdyacencia } from './adyacencia.ts'
 import type { Adyacencia } from './adyacencia.ts'
@@ -34,7 +34,7 @@ export function cargarAdyacencia(): Promise<Adyacencia> {
   return pendiente
 }
 
-/** Solo para tests y para el reset entre navegaciones duras. */
+/** Para reintentar, para tests y para refrescar al salir del panel. */
 export function olvidarTopologia(): void {
   pendiente = undefined
 }
