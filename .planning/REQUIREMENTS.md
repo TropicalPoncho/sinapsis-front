@@ -6,7 +6,7 @@
 ## v1 Requirements
 
 Milestone 1 — motor, Vistas y la web de Tropical Poncho como primer consumidor.
-La data la carga el dueño por un pipeline de CSV versionado; no hay autenticación ni carga por creadxrs.
+La data la carga el dueño por un pipeline de CSV versionado; no hay autenticación ni carga por creadxrs hasta la Fase 4.2, que suma cuentas por invitación y la carga desde la web.
 
 ### Repositorio
 
@@ -21,7 +21,7 @@ La data la carga el dueño por un pipeline de CSV versionado; no hay autenticaci
 - [x] **DATA-01**: Existe un schema Postgres con tablas `nodos` y `vinculos` que refleja el modelo de la ERS, sin ningún campo `dimensionId`
 - [x] **DATA-02**: `nodos` tiene columnas livianas (`id`, `node_type`, `subtipo`, `label`, `descripcion_breve`, `thumb`, `viz_params`, `is_stub`, `fecha`, `disciplina`, `location_id`, `created_by`) más un `metadata jsonb` para la ficha técnica, y la topología se consulta sin traer `metadata`
 - [x] **DATA-09**: `nodeType` tiene exactamente cuatro valores estructurales —ENTIDAD, OBRA, EVENTO, AGRUPACION— y el nombre de la cosa (banda, dúo, colectivo, productora, centro cultural, serie, área, podcast) vive en `subtipo`, con vocabulario abierto validado contra la tabla `subtipos`
-- [x] **DATA-10**: `nodos` y `vinculos` tienen `created_by` para auditoría, nullable y sin FK hasta que exista `usuarios`
+- [x] **DATA-10**: `nodos` y `vinculos` tienen `created_by` para auditoría, nullable y sin FK hasta que exista `usuarios` (Fase 4.2: FK a `"user"` en 004)
 - [x] **DATA-03**: `viz_params` guarda únicamente escalares (forma, color, velocidad, ruido, semilla) — nunca fragmentos de GLSL ni código
 - [x] **DATA-04**: `vinculos` tiene `tipo_vinculo` como enum de strings nombrados, `rol` como texto corto filtrable aplicable a cualquier tipo, y `descripcion` como texto largo que **no** viaja en la topología — sin valor `CUSTOM` en el enum
 - [x] **DATA-05**: El schema lo gobiernan migraciones SQL versionadas en el repo — ninguna herramienta externa autora ni altera el DDL, y las tablas no cargan columnas de bookkeeping ajenas al modelo
@@ -84,30 +84,40 @@ La data la carga el dueño por un pipeline de CSV versionado; no hay autenticaci
 
 - [x] **PERF-01**: Está medido y documentado cuántos nodos sostiene el motor a 30 fps en un dispositivo de gama media, con el número de draw calls por nodo
 
+### Cuentas y carga desde la web (Fase 4.2)
+
+- [ ] **AUTH-01**: *(Enmendado)* Solo se crea una cuenta con una invitación válida (`/invitacion/<token>`). Sin invitación, ni Google ni el link por email crean usuarix. La única excepción es `ADMIN_EMAIL` (Fase 4.2, D-57)
+- [ ] **AUTH-02**: *(Enmendado)* Se inicia sesión con Google o con un link por email (Resend). La identidad es `account` (proveedor + id externo, `UNIQUE ("providerId", "accountId")`), no el email. Instagram queda fuera hasta el App Review de Meta (Fase 4.2, D-54)
+- [ ] **AUTH-03**: *(Enmendado, M2-5)* La cuenta no es un nodo. Usar una invitación da `dueñx` sobre el nodo existente y no crea ninguna neurona (Fase 4.2, D-57)
+- [ ] **AUTH-04**: *(Enmendado, M2-5)* Quien controla un nodo cambia su color y su forma (`viz_params`) con la misma validación que el import (Fase 4.2, D-58)
+- [ ] **AUTH-05**: Una cuenta admin (`es_admin`) edita los nodos curados sin dueñx, aprueba reclamos y edita la configuración del crecimiento (inicio, semilla, algoritmo). El arranque es por `ADMIN_EMAIL`, sin invitación (Fase 4.2, D-55, D-58)
+- [ ] **AUTH-06**: La sesión vive en la base y es revocable. Ninguna escritura confía en la sesión para saber qué se puede tocar (Fase 4.2, D-54, D-55)
+- [ ] **PERM-01**: `permisos (usuario_id, nodo_id, rol)` con `dueñx` y `editorx`, privada y nunca en `vinculos`; crear un nodo da `dueñx` en la misma transacción (Fase 4.2, D-55)
+- [ ] **PERM-02**: Toda escritura pasa por `autorizar(usuario, nodoId, acción)`, que lee `permisos` y `es_admin` en ese momento. `dueñx` edita, invita, otorga y borra; `editorx` edita contenido y crea y borra vínculos (Fase 4.2, D-55, enmendada 2026-11-27)
+- [ ] **PERM-03**: Al aceptar un INTEGRA, lxs `dueñx` de quien se suma reciben `editorx` sobre la organización; quien es `dueñx` de la organización lo puede revocar. Es un permiso explícito, nunca derivado del vínculo (Fase 4.2, D-61)
+- [ ] **OBRA-01**: *(Enmendado)* Quien controla un nodo lo crea y lo edita desde el panel: label, descripción breve, subtipo, fecha, disciplina, thumb (clave relativa) y bloques de ficha (Fase 4.2, D-58)
+- [ ] **OBRA-03**: Agrupar obras bajo una agrupación es crear un `COMPONE` (directo o por solicitud) (Fase 4.2, D-56)
+- [ ] **VINC-01**: *(Enmendado)* Controlando los dos extremos, el vínculo se crea directo; controlando uno, se crea una solicitud que acepta o rechaza quien controla el otro (o el admin si nadie lo controla) (Fase 4.2, D-56)
+- [ ] **VINC-02**: Una solicitud pendiente nunca aparece en `/api/topologia`: vive en su propia tabla privada, no como estado en `vinculos` (Fase 4.2, D-56)
+- [ ] **VINC-03**: *(Enmendado, M2-1)* Quien es `dueñx` de un nodo genera un link de invitación de un solo uso, que vence a los 7 días, guardado hasheado y revocable; ve quién lo usó. Admite rol `dueñx` o `editorx` (Fase 4.2, D-57)
+- [ ] **VINC-04**: Al reclamarse, el nodo deja de ser stub (`is_stub = false`) (Fase 4.2, D-57)
+- [ ] **VINC-05**: Cualquiera que controle un extremo borra el vínculo (borrado lógico); volver a crearlo lo restaura (Fase 4.2, D-56, D-58)
+- [ ] **VINC-06**: Una persona registrada pide el control de un nodo existente (reclamo) y el admin lo aprueba (Fase 4.2, D-57)
+- [ ] **DATA-12**: Cada nodo tiene un `slug` único con formato `a-z0-9-`, que es su URL; renombrarlo deja el viejo en `slugs_anteriores`, reservado y con redirección; los nombres reservados se rechazan (Fase 4.2, D-59)
+- [ ] **DATA-13**: `nodos` y `vinculos` tienen `updated_by`, `updated_at` y `borrado_en`; la topología y `/api/nodo/[id]` excluyen lo borrado; dos ediciones simultáneas no se pisan en silencio (Fase 4.2, D-58, D-62)
+- [ ] **DATA-14**: El import CSV se niega antes de conectarse si el host no es local, y, después de BEGIN y antes del TRUNCATE, si la base ya tiene alguna cuenta: desde la primera cuenta, la base es de la web (Fase 4.2, D-58)
+- [ ] **UI-23**: `/panel` muestra las entidades que controla la persona, un contador de solicitudes pendientes, las invitaciones que generó y el formulario de entrada si no hay sesión; es un overlay sobre el canvas persistente, y el panel nunca desmonta el canvas (Fase 4.2, D-60)
+
 ## v2 Requirements
 
 Diferidos a milestone 2. Reconocidos pero fuera del roadmap actual.
 
-### Autenticación
-
-- **AUTH-01**: Lx creadxr se registra con un código de invitación válido
-- **AUTH-02**: Lx creadxr inicia sesión con Google o Instagram vía OAuth 2.0
-- **AUTH-03**: Al registrarse se le crea una neurona esférica de color aleatorio
-- **AUTH-04**: Lx creadxr personaliza el color de su neurona desde su perfil
+AUTH, OBRA-01/03 y VINC pasaron a v1 en la Fase 4.2.
 
 ### Carga de obras
 
-- **OBRA-01**: Lx creadxr crea una obra con título, descripción, fecha, disciplina y ficha técnica
 - **OBRA-02**: Lx creadxr sube imágenes y enlaza video de YouTube a una obra
-- **OBRA-03**: Lx creadxr agrupa obras bajo una agrupación mediante vínculos `COMPONE`
 - **OBRA-04**: Lx creadxr ve su galería con la mini-red arriba y la grilla de obras abajo
-
-### Vínculos entre usuarios
-
-- **VINC-01**: Lx creadxr propone un vínculo y quien lo recibe puede aceptarlo o rechazarlo
-- **VINC-02**: Un vínculo no aparece en la red pública hasta ser aceptado
-- **VINC-03**: Lx creadxr invita por email a alguien no registradx y se crea una ENTIDAD con `is_stub` en true
-- **VINC-04**: Al registrarse, esa entidad deja de ser stub, se convierte en perfil completo y sus vínculos quedan activos
 
 ### Descubrimiento
 
@@ -192,13 +202,34 @@ Diferidos a milestone 2. Reconocidos pero fuera del roadmap actual.
 | UI-21 | Phase 4.1 | Complete (UAT de cierre 2026-11-26) |
 | UI-22 | Phase 4.1 | Complete (UAT de cierre 2026-11-26) |
 | DATA-11 | Phase 4.1 | Complete (UAT de cierre 2026-11-26) |
+| AUTH-01 | Phase 4.2 | Pending |
+| AUTH-02 | Phase 4.2 | Pending |
+| AUTH-03 | Phase 4.2 | Pending |
+| AUTH-04 | Phase 4.2 | Pending |
+| AUTH-05 | Phase 4.2 | Pending |
+| AUTH-06 | Phase 4.2 | Pending |
+| PERM-01 | Phase 4.2 | Pending |
+| PERM-02 | Phase 4.2 | Pending |
+| PERM-03 | Phase 4.2 | Pending |
+| OBRA-01 | Phase 4.2 | Pending |
+| OBRA-03 | Phase 4.2 | Pending |
+| VINC-01 | Phase 4.2 | Pending |
+| VINC-02 | Phase 4.2 | Pending |
+| VINC-03 | Phase 4.2 | Pending |
+| VINC-04 | Phase 4.2 | Pending |
+| VINC-05 | Phase 4.2 | Pending |
+| VINC-06 | Phase 4.2 | Pending |
+| DATA-12 | Phase 4.2 | Pending |
+| DATA-13 | Phase 4.2 | Pending |
+| DATA-14 | Phase 4.2 | Pending |
+| UI-23 | Phase 4.2 | Pending |
 | UI-07 | Phase 5 | Pending |
 
 **Coverage:**
-- v1 requirements: 58 total
-- Mapped to phases: 58
+- v1 requirements: 79 total
+- Mapped to phases: 79
 - Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-08-06*
-*Last updated: 2026-10-24 al planear 04.1-10 (DATA-11 y UI-22 nuevos; UI-20 enmendado por la vigencia de INTEGRA). Antes: 2026-10-20 al planear 04.1-08 y 04.1-09 (UI-20 y UI-21 nuevos; UI-12 y UI-15 reabiertos; UI-14 enmendado por el portfolio)*
+*Last updated: 2026-11-27 al planear la Fase 4.2 (21 requisitos de cuentas y carga desde la web en v1; AUTH, OBRA-01/03 y VINC salen de v2; DATA-10 enmendado por la FK de 004). Antes: 2026-10-24 al planear 04.1-10 (DATA-11 y UI-22 nuevos; UI-20 enmendado por la vigencia de INTEGRA). Antes: 2026-10-20 al planear 04.1-08 y 04.1-09 (UI-20 y UI-21 nuevos; UI-12 y UI-15 reabiertos; UI-14 enmendado por el portfolio)*
