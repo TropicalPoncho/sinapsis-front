@@ -2,13 +2,13 @@
 gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "04.2"
-current_phase_name: Tropical Poncho Launch
-status: "Fases 4 y 4.1 cerradas el 2026-11-26 (UAT de cierre aprobado). Siguiente: Fase 5 y los todos del UAT (áreas internas de Tropical, Ryzomatica). Ryzomatica y la migración 003 todavía no están en Neon."
+current_phase_name: Cuentas y carga desde la web
+status: executing
 stopped_at: Completed 04.1-07-PLAN.md (cierre de las fases 4 y 4.1)
-last_updated: "2026-11-27T04:24:58.050Z"
-last_activity: 2026-11-26
-last_activity_desc: UAT de cierre de las fases 4 y 4.1 aprobado; deploy a main
-state_head: 6300b265843f0acdb36d6cfa307fe1141c798f38
+last_updated: "2026-11-27T21:27:06.810Z"
+last_activity: 2026-11-27
+last_activity_desc: Phase 04.2 execution started
+state_head: 7a07934f1feabe65587b98d262fd07d9a22ef3c1
 progress:
   total_phases: 7
   completed_phases: 5
@@ -24,14 +24,14 @@ milestone_name: milestone
 See: .planning/PROJECT.md (updated 2026-08-06)
 
 **Core value:** Que la red se pueda mirar desde cualquier punto de vista sin cambiar el modelo de datos.
-**Current focus:** Phase 05 — Tropical Poncho Launch (fases 4 y 4.1 cerradas el 2026-11-26)
+**Current focus:** Phase 04.2 — Cuentas y carga desde la web
 
 ## Current Position
 
-Phase: 04.2 — READY TO EXECUTE
-Plan: —
-Status: Fases 4 y 4.1 cerradas el 2026-11-26 con el UAT de cierre unificado (`04.1-UAT-CIERRE.md`). Pendientes del UAT en `.planning/todos/pending/` (4). Ryzomatica y la migración 003 no están en Neon: importarlas congela `dendrita-v2`.
-Last activity: 2026-11-26 - Completed quick task 261126-owv: Ryzomatica v2 ajustada antes de publicar (no importada a Neon)
+Phase: 04.2 (Cuentas y carga desde la web) — EXECUTING
+Plan: 1 of 9
+Status: Executing Phase 04.2
+Last activity: 2026-11-27 — Phase 04.2 execution started
 
 Phase 02 (data-vista-backend) closed 2026-10-01 — see 02-05-SUMMARY.md.
 
