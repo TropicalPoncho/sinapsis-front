@@ -156,12 +156,20 @@ Plans:
 ### Phase 04.2: Cuentas y carga desde la web (INSERTED)
 
 **Goal:** Las personas invitadas inician sesión (Google o link por email) y cargan y editan desde la web solo los nodos que controlan, desde su panel; vincularse con un nodo ajeno es una solicitud que acepta el otro extremo; cada entidad tiene un nickname único que es su URL. La base pasa a ser la fuente de verdad. Decisiones en `04.2-CONTEXT.md` (D-54..D-62, 2026-11-26).
-**Requirements**: TBD
+**Requirements**: AUTH-01, AUTH-02, AUTH-03, AUTH-04, AUTH-05, AUTH-06, PERM-01, PERM-02, PERM-03, OBRA-01, OBRA-03, VINC-01, VINC-02, VINC-03, VINC-04, VINC-05, VINC-06, DATA-12, DATA-13, DATA-14, UI-23
 **Depends on:** Phase 4.1
-**Plans:** 0 plans
+**Plans:** 9 plans in 6 waves
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 04.2 to break down; incluye un plan de auditoría ponytail antes de la compuerta humana)
+- [ ] 04.2-01-PLAN.md — Tracer: compuerta de better-auth@1.7.28 y del esquema 004; el dueño entra con Google en local (base propia sinapsis_cuentas) y edita la descripción de un nodo suyo de punta a punta; requisitos de la fase en REQUIREMENTS.md (wave 1)
+- [ ] 04.2-02-PLAN.md — Validación compartida: validar.ts extraído de importar.ts (mismo resultado por huella md5) y slugValido con los nicknames reservados (D-58, D-59) (wave 1)
+- [ ] 04.2-03-PLAN.md — Slugs: 005 poblada en SQL sin cambiar ninguna URL, rutas de lectura con el Pool único, slug y sin lo borrado, redirección permanente desde los slugs viejos, import con slug (D-59) (wave 2)
+- [ ] 04.2-04-PLAN.md — Edición completa: campos, color y forma, ficha por bloques, crecimiento solo del admin, borrado lógico, entrada al panel desde la red y escena que se rehace al volver (D-55, D-58, D-62) (wave 2)
+- [ ] 04.2-05-PLAN.md — Crear y vincular: nodo nuevo con su dueñx y su nickname, renombrar con redirección, 006 y vínculos directos o por solicitud (para_nodo), aceptar, rechazar y cancelar, editorx por INTEGRA y su revocación, contador del panel (D-55, D-56, D-61) (wave 3)
+- [ ] 04.2-06-PLAN.md — Guard del import: checkpoint del último import de Ryzomatica a Neon; host local antes de conectar y "la base ya tiene cuentas" antes del TRUNCATE (D-58) (wave 3)
+- [ ] 04.2-07-PLAN.md — Invitar y reclamar: 007, link de un solo uso que vence a los 7 días, link por email con Resend, cierre del registro por invitación en los dos proveedores, /invitacion/[token] con Aceptar en una transacción, reclamos aprobados por el admin (D-54, D-57) (wave 4)
+- [ ] 04.2-08-PLAN.md — Auditoría ponytail de la fase y gate de autorización de todas las Server Actions, con re-smoke headless (wave 5)
+- [ ] 04.2-09-PLAN.md — ADRs D-54..D-62 en Notion con DER, C4 y secuencias en Mermaid; documentos sin drift; UAT del dueño (escritorio y celular con WhatsApp); runbook y decisión de Neon, que cruza el dueño (wave 6)
 
 ### Phase 5: Tropical Poncho Launch
 
@@ -187,5 +195,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 4.1 → 4.2 → 5 (2 an
 | 3. 3D Engine | 6/6 | Complete | 2026-09-20 |
 | 4. UI & Navigation | 13/13 | Complete | 2026-11-26 |
 | 4.1 Expandir nodo y secciones derivadas (INSERTED) | 10/10 | Complete | 2026-11-26 |
-| 4.2 Cuentas y carga desde la web (INSERTED) | 0/? | Not started | - |
+| 4.2 Cuentas y carga desde la web (INSERTED) | 0/9 | Planned | - |
 | 5. Tropical Poncho Launch | 0/? | Not started | - |
