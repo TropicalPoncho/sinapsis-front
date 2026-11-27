@@ -28,6 +28,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: 3D Engine** - SinapsisEngine with its three transitions, React-free, measured for its render ceiling
 - [x] **Phase 4: UI & Navigation** (2026-11-26) - Persistent canvas above the router, Next.js routes as overlays (home, ENTIDAD, OBRA), URL-driven navigation choreographed with camera moves, data-driven menu
 - [x] **Phase 4.1: Expandir nodo y secciones derivadas** (INSERTED) (2026-11-26) - Ficha expandida sobre el canvas, acciones derivadas de los datos, secciones por rol, portfolio por tipo de nodo y vigencia de los vínculos
+- [ ] **Phase 4.2: Cuentas y carga desde la web** (INSERTED) - Login por invitación, panel, carga y edición de lo propio, solicitudes de vínculo, nickname único por entidad
 - [ ] **Phase 5: Tropical Poncho Launch** - tropicalponcho.art live as the ENTIDAD profile page, on real migrated data, no special-cased code
 
 ## Phase Details
@@ -152,6 +153,16 @@ Plans:
 
 **Fase abierta tras el UAT del dueño (2026-10-17, "bastante bien"):** gaps G41-01 (etiquetas de sección según el contexto del nodo, UI-14) y G41-02 (auditoría de qué neuronas aparecen en cada situación, UI-15) en `04.1-UAT-GAPS.md`, más el pedido del dueño del 2026-10-18 (ficha por bloques, créditos a la derecha, evento futuro, animación; UI-17..UI-19) y su decisión sobre la red de las entidades sin áreas (D-45): planes 04.1-05, 04.1-06 y 04.1-07. **El 2026-10-20** el dueño rechazó la lectura por rol de una persona y pidió el portfolio por tipo de nodo y el About de las entidades (UI-20, UI-21): planes 04.1-08 y 04.1-09. **El 2026-10-24** decidió la vigencia de los vínculos (`desde`/`hasta`, leída por INTEGRA; UI-22, DATA-11): plan 04.1-10. Lo que queda en espera (constructor de páginas, preferencias por usuario, ficha rica, entradas en "Próximo", participación derivada de INTEGRA por fecha, alta de evento con integrantes sugeridos) está en `04.1-TINTERO.md`.
 
+### Phase 04.2: Cuentas y carga desde la web (INSERTED)
+
+**Goal:** Las personas invitadas inician sesión (Google o link por email) y cargan y editan desde la web solo los nodos que controlan, desde su panel; vincularse con un nodo ajeno es una solicitud que acepta el otro extremo; cada entidad tiene un nickname único que es su URL. La base pasa a ser la fuente de verdad. Decisiones en `04.2-CONTEXT.md` (D-54..D-62, 2026-11-26).
+**Requirements**: TBD
+**Depends on:** Phase 4.1
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 04.2 to break down; incluye un plan de auditoría ponytail antes de la compuerta humana)
+
 ### Phase 5: Tropical Poncho Launch
 
 **Goal**: tropicalponcho.art works as the live proof point that the model needs no special-casing — the ENTIDAD profile page for Tropical Poncho, running on the real migrated production data.
@@ -167,7 +178,7 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 4.1 → 5 (2 and 3 can run in parallel — both depend only on Phase 1)
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 4.1 → 4.2 → 5 (2 and 3 can run in parallel — both depend only on Phase 1)
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -176,4 +187,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 4.1 → 5 (2 and 3 can 
 | 3. 3D Engine | 6/6 | Complete | 2026-09-20 |
 | 4. UI & Navigation | 13/13 | Complete | 2026-11-26 |
 | 4.1 Expandir nodo y secciones derivadas (INSERTED) | 10/10 | Complete | 2026-11-26 |
+| 4.2 Cuentas y carga desde la web (INSERTED) | 0/? | Not started | - |
 | 5. Tropical Poncho Launch | 0/? | Not started | - |

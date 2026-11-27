@@ -194,6 +194,7 @@ None yet.
 
 ### Roadmap Evolution
 
+- Phase 4.2 inserted after Phase 4.1 (2026-11-26): Cuentas y carga desde la web — se adelanta del milestone 2 por decisión del dueño (04.2-CONTEXT.md)
 - Phase 4.1 inserted after Phase 4: Expandir nodo y secciones derivadas
 
 ## Session Continuity
