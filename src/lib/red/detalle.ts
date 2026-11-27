@@ -24,7 +24,7 @@ const ID_BLOQUE = /^[a-z0-9-]{1,32}$/
 const HTML = /<\/?[a-z!][^>]*>/i
 const esObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 
-function thumbOk(t: unknown): t is string {
+export function thumbOk(t: unknown): t is string {
   return typeof t === 'string' && THUMB.test(t) && !t.includes('..') && !t.includes('//') && !t.startsWith('/')
 }
 

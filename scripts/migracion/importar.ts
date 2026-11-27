@@ -7,88 +7,10 @@ import { leerCsv } from './csv.ts'
 import { cargarFuentes, metadataPorId } from './dumps.ts'
 import { esquemaDe, horarioOk, validarDetalle } from '../../src/lib/red/detalle.ts'
 import type { BloqueDef } from '../../src/lib/red/detalle.ts'
-import { vigenciaOk } from '../../src/lib/red/fechas.ts'
-
-const NODE_TYPES = new Set(['ENTIDAD', 'OBRA', 'EVENTO', 'AGRUPACION'])
-const TIPOS_VINCULO = new Set([
-  'COMPONE', 'COLABORO_EN', 'CORREALIZO', 'PRODUJO', 'INTEGRA', 'INSPIRO', 'REGISTRO', 'SUCEDE_EN', 'PRECEDE',
-])
-
-// DATA-03/DATA-06: paleta de marca (src/styles/style.css --ColorPalette-*, mismo array que
-// COLORS_ARRAY en src/engine/graph/constants.js). Color elegido al azar (determinista por id) de
-// acá por nodo — no por tipo: la primera versión mezclaba tonos de un único verde por node_type y
-// se veía todo turquesa, nada distinto de sus vecinos. Sin negro: es el mismo color de fondo de
-// la escena (background.js), un nodo negro sería invisible.
-const PALETA = ['#8AE2C8', '#578CCB', '#9900FF', '#FF0074', '#FFBC00', '#FFFFFF']
-
-// Pool de formas por tipo para el nodo que no trae `shape` curado a mano en el CSV — sin esto,
-// todo ENTIDAD (la gran mayoría del dataset) caía en la misma forma única y se veían todos
-// idénticos. `shapeVariado` elige una del pool de forma determinista por id (ver seedDeId): la
-// misma red se ve siempre igual entre reimports, pero cada nodo del mismo tipo es visualmente
-// distinto de sus pares.
-// 'Noise' queda afuera a propósito: NoiseThreeObject es una esfera lisa con material estándar,
-// un placeholder de cuando se sacó una textura rota (ver noiseThreeObject.js) — no aporta
-// variedad visual, es indistinguible de "sin forma".
-const SHAPES_POR_TIPO: Record<string, string[]> = {
-  ENTIDAD: ['Marble', 'Perlin', 'CrossedLines', 'Lights', 'Twist'],
-  OBRA: ['Perlin', 'Marble', 'CrossedLines'],
-  EVENTO: ['Wave Line', 'Twist', 'Lights', 'Fire'],
-  AGRUPACION: ['Twist', 'CrossedLines', 'Perlin Noise', 'Lights'],
-}
-
-// Si la fila del CSV trae `shape`, esa manda siempre — la forma 3D es curaduría visual y varias
-// obras la tienen elegida a mano (Kutral es Fire, Tempistica es Twist, SOMA es Lights). Perderla
-// por asignar del pool sería borrar una decisión de autorx.
-
-// Los tipos que el motor tiene registrados con `static type`. Validar acá evita que un nombre
-// mal escrito llegue a runtime, donde ThreeObjectManager tira "Invalid ThreeObject Class type"
-// y el nodo simplemente no se dibuja.
-const SHAPES_VALIDAS = new Set([
-  'CrossedLines', 'Fire', 'Image', 'Lights', 'Lines', 'Marble', 'Noise', 'Particles',
-  'Perlin', 'Perlin Noise', 'SimpleText', 'Text', 'Twist', 'Wave Line',
-])
-
-// Velocidad base de la animación de cada forma (viz_params.speed), igual para todo nodo — sin
-// variación por id (era ±40%, sacada a pedido: "quiero que sea igual para todes por ahora").
-// Historial: 1.0 original -> 0.3 (-70%) -> 0.12 (-60% más; recién ahí se entendió que
-// Lights/Fire/WaveLine tenían un `this.speed` hardcodeado que pisaba este valor, así que ninguno
-// de los dos recortes anteriores se había aplicado de verdad en esos tres) -> 0.05 (-58% más).
-const SPEED_DEFAULT = 0.05
-
-// Seed determinista por (id, sal) — FNV-1a 32 bits normalizada a [0,1) con tres decimales. Sin
-// fuente aleatoria: reimportar no puede reacomodar la animación de toda la red. La sal separa los
-// distintos usos (shape/speed/noise) para que no varíen en lockstep unos con otros.
-function seedDe(id: string, sal = ''): number {
-  const texto = id + sal
-  let h = 0x811c9dc5
-  for (let i = 0; i < texto.length; i++) {
-    h ^= texto.charCodeAt(i)
-    h = Math.imul(h, 0x01000193)
-  }
-  const normalizado = (h >>> 0) / 0xffffffff
-  return Math.round(normalizado * 1000) / 1000
-}
-const seedDeId = (id: string) => seedDe(id)
-
-// Elige una forma del pool del tipo, determinista por id. Sin pool para el tipo (no debería
-// pasar, los 4 node_type están cubiertos), cae a la primera forma válida como piso.
-function shapeVariado(nodeType: string, id: string): string {
-  const pool = SHAPES_POR_TIPO[nodeType] ?? ['Marble']
-  return pool[Math.floor(seedDe(id, ':shape') * pool.length) % pool.length]
-}
-
-// ±40% sobre la base: mismo mecanismo de variedad reproducible que `shapeVariado`, para que dos
-// nodos del mismo tipo no se vean idénticos en velocidad/ruido además de en forma.
-function variar(id: string, sal: string, base: number, amplitud: number): number {
-  return Math.round((base + (seedDe(id, sal) - 0.5) * 2 * amplitud) * 100) / 100
-}
-
-// Color determinista por id: uno de la paleta, no una mezcla del mismo tono — la primera versión
-// de esto (mezclar hacia blanco/negro un único verde por tipo) daba variación real pero seguía
-// leyéndose "todo turquesa, todo lo mismo".
-function colorDeNodo(id: string): string {
-  return PALETA[Math.floor(seedDe(id, ':color') * PALETA.length) % PALETA.length]
-}
+// D-58: las reglas por fila (y el armado de viz_params) son las mismas que usa la web; acá queda solo lo que es del CSV.
+import { erroresNodo, erroresVinculo, vizParamsDe } from '../../src/lib/red/validar.ts'
+// leerCsv da Record<string, string>: las columnas las garantiza el header del CSV, como antes de la extracción.
+import type { FilaNodo, FilaVinculo } from '../../src/lib/red/validar.ts'
 
 // La metadata sale de las dos fuentes, normalizada en dumps.ts — el mismo módulo que usa
 // el export, para que ambas pasadas vean exactamente lo mismo.
@@ -120,31 +42,7 @@ filasNodos.forEach((fila, i) => {
 
   nodosVivos.add(fila.id)
 
-  if (!NODE_TYPES.has(fila.node_type)) {
-    errores.push(`nodos.csv línea ${numeroFila}: node_type inválido "${fila.node_type}"`)
-  }
-  // El vocabulario válido lo impone la FK contra `subtipos`; acá solo se atrapa el vacío,
-  // que produciría un error de FK mucho menos legible.
-  if (fila.subtipo.trim() === '') {
-    errores.push(`nodos.csv línea ${numeroFila}: subtipo vacío`)
-  }
-  const shape = fila.shape?.trim() ?? ''
-  if (shape !== '' && !SHAPES_VALIDAS.has(shape)) {
-    errores.push(`nodos.csv línea ${numeroFila}: shape "${shape}" no está registrada en el motor`)
-  }
-  const color = fila.color?.trim() ?? ''
-  if (color !== '' && !/^#[0-9a-fA-F]{6}$/.test(color)) {
-    errores.push(`nodos.csv línea ${numeroFila}: color "${color}" no es #RRGGBB`)
-  }
-  if (fila.label.trim() === '') {
-    errores.push(`nodos.csv línea ${numeroFila}: label vacío`)
-  }
-  if (fila.descripcion_breve && fila.descripcion_breve.length > 200) {
-    errores.push(`nodos.csv línea ${numeroFila}: descripcion_breve de más de 200 caracteres`)
-  }
-  if (fila.fecha.trim() !== '' && isNaN(Date.parse(fila.fecha))) {
-    errores.push(`nodos.csv línea ${numeroFila}: fecha no parseable "${fila.fecha}"`)
-  }
+  for (const e of erroresNodo(fila as FilaNodo)) errores.push(`nodos.csv línea ${numeroFila}: ${e}`)
 })
 
 const idsVinculoVistos = new Set<string>()
@@ -155,26 +53,7 @@ filasVinculos.forEach((fila, i) => {
 
   if (esSi(fila.descartar)) return
 
-  if (fila.tipo_vinculo === 'CUSTOM') {
-    errores.push(`vinculos.csv línea ${numeroFila}: CUSTOM no existe en tipo_vinculo, el matiz va en rol`)
-  } else if (!TIPOS_VINCULO.has(fila.tipo_vinculo)) {
-    errores.push(`vinculos.csv línea ${numeroFila}: tipo_vinculo inválido "${fila.tipo_vinculo}"`)
-  }
-  if (fila.rol && fila.rol.length > 60) {
-    errores.push(`vinculos.csv línea ${numeroFila}: rol de más de 60 caracteres`)
-  }
-  if (fila.origen === fila.destino) {
-    errores.push(`vinculos.csv línea ${numeroFila}: origen y destino iguales "${fila.origen}"`)
-  }
-  // D-49: el período solo se lee en INTEGRA; un evento ya tiene su fecha y un dato que la app no lee no entra callado.
-  // ponytail: literal INTEGRA, el mismo que en seccionesDe; salida: sumar el tipo acá y allá cuando otro vínculo lea vigencia.
-  const desde = fila.desde?.trim() ?? ''
-  const hasta = fila.hasta?.trim() ?? ''
-  if ((desde || hasta) && fila.tipo_vinculo !== 'INTEGRA') {
-    errores.push(`vinculos.csv línea ${numeroFila}: desde/hasta solo se leen en INTEGRA (D-49); un evento ya tiene su fecha`)
-  } else if (!vigenciaOk(desde, hasta)) {
-    errores.push(`vinculos.csv línea ${numeroFila}: desde/hasta deben ser AAAA, AAAA-MM o AAAA-MM-DD, y hasta no puede ser anterior a desde`)
-  }
+  for (const e of erroresVinculo(fila as FilaVinculo)) errores.push(`vinculos.csv línea ${numeroFila}: ${e}`)
 })
 
 // La ficha se valida con el mismo borde que la lee la API: lo que acá se descarta, allá se esconde. Falla entero.
@@ -223,9 +102,6 @@ const nodosParaInsertar = nodosACargar.map((f) => {
     thumbsSinResolver++
     thumb = null
   }
-  // Si hay thumb real, el shape por defecto es Image — el logo manda sobre el genérico por tipo.
-  // Solo cuando ni el CSV ni el thumb dicen nada, cae al pool variado por tipo.
-  const shape = f.shape?.trim() || (thumb ? 'Image' : shapeVariado(f.node_type, f.id))
   return {
     id: f.id,
     node_type: f.node_type,
@@ -234,15 +110,7 @@ const nodosParaInsertar = nodosACargar.map((f) => {
     descripcion_breve: f.descripcion_breve || null,
     disciplina: f.disciplina || null,
     thumb,
-    viz_params: {
-      shape,
-      // Columna `color` opcional en nodos.csv: pisa el color por hash cuando se quiere uno puntual.
-      color: f.color?.trim() || colorDeNodo(f.id),
-      // Igual para todos los nodos por ahora — a pedido, sin variación por id (antes ±40%).
-      speed: SPEED_DEFAULT,
-      noise: variar(f.id, ':noise', 0.5, 0.2),
-      seed: seedDeId(f.id),
-    },
+    viz_params: vizParamsDe(f.node_type, f.id, { shape: f.shape, color: f.color, thumb }),
     is_stub: esSi(f.is_stub),
     fecha: f.fecha.trim() === '' ? null : f.fecha,
     metadata: metadataDe(f.id),
