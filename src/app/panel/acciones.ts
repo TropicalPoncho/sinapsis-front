@@ -7,8 +7,9 @@ import { redirect, RedirectType } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { auth, usuarioId } from '../../lib/auth'
 import { pool, transaccion } from '../../lib/db'
-import { autorizar } from '../../lib/cuentas/autorizar'
-import { erroresNodo, SHAPES_VALIDAS } from '../../lib/red/validar'
+import { autorizar, DUENX } from '../../lib/cuentas/autorizar'
+import { erroresNodo, SHAPES_VALIDAS, vizParamsDe } from '../../lib/red/validar'
+import { slugCandidato, slugValido } from '../../lib/red/slugs'
 import { esquemaDe, esquemaDeFicha, horarioOk, thumbOk, validarDetalle } from '../../lib/red/detalle'
 import type { BloqueDef } from '../../lib/red/detalle'
 import bloquesJson from '../../lib/red/bloques.json'
@@ -86,6 +87,102 @@ export async function guardarNodo(_prev: Estado, formData: FormData): Promise<Es
     return { error: 'No se pudo guardar', campos }
   }
   // El RSC se vuelve a renderizar con el valor y la versión nuevos: el segundo guardado no choca consigo mismo.
+  revalidatePath('/panel')
+  return { ok: true }
+}
+
+const TOMADO = 'Ese nickname ya está tomado'
+// Un choque con una constraint con nombre (pg devuelve el nombre en `constraint`): la base es la última red ante una carrera.
+const choca = (e: unknown, constraint: string) => (e as { constraint?: string } | null)?.constraint === constraint
+const libre = async (c: Pick<typeof pool, 'query'>, slug: string) =>
+  !(await c.query('SELECT 1 FROM nodos WHERE slug = $1 UNION ALL SELECT 1 FROM slugs_anteriores WHERE slug = $1', [slug])).rowCount
+
+// Crear un nodo (D-55, PERM-01): cualquier persona con sesión, y queda dueñx en la misma transacción: si falla el permiso, no
+// queda el nodo. El nickname (D-59) es el pedido si es válido y está libre (si está tomado, error: nunca se le da otro distinto
+// del que pidió), o el derivado del label con sufijo -2, -3… hasta uno válido, no reservado y libre en nodos y slugs_anteriores.
+export async function crearNodo(_prev: Estado, formData: FormData): Promise<Estado> {
+  const campos = Object.fromEntries(
+    ['node_type', 'subtipo', 'label', 'descripcion', 'slug', 'fecha', 'disciplina', 'thumb', 'stub'].map((k) => [k, texto(formData, k)]),
+  )
+  const { node_type: nodeType, subtipo, label, descripcion, fecha, disciplina, thumb } = campos
+  const slug = campos.slug.trim()
+
+  const uid = await usuarioId()
+  if (!uid) return { error: 'Tu sesión venció, volvé a entrar', campos }
+  const id = crypto.randomUUID()
+  try {
+    const errores = erroresNodo({ node_type: nodeType, subtipo, label, descripcion_breve: descripcion, fecha })
+    if (fecha && !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) errores.push('La fecha tiene que ser AAAA-MM-DD')
+    if (thumb && !thumbOk(thumb)) errores.push('La imagen tiene que ser una clave relativa en minúscula (por ejemplo obras/nudo.png)')
+    const slugMal = slug && slugValido(slug)
+    if (slugMal) errores.push(slugMal)
+    if (subtipo.trim() && !(await pool.query('SELECT 1 FROM subtipos WHERE codigo = $1 AND node_type = $2', [subtipo, nodeType])).rowCount) {
+      errores.push(`El subtipo "${subtipo}" no es de ${nodeType}`)
+    }
+    if (errores.length) return { error: errores.join(' · '), campos }
+
+    const error = await transaccion(async (c) => {
+      let final = slug
+      if (slug && !(await libre(c, slug))) return TOMADO
+      for (let i = 1; !slug; i++) {
+        final = slugCandidato(label, i)
+        if (!slugValido(final) && (await libre(c, final))) break
+      }
+      await c.query(
+        `INSERT INTO nodos (id, node_type, subtipo, label, slug, descripcion_breve, thumb, viz_params, is_stub, fecha, disciplina,
+                            created_by, updated_by, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12, now())`,
+        [id, nodeType, subtipo, label.trim(), final, descripcion.trim() || null, thumb || null,
+          JSON.stringify(vizParamsDe(nodeType, id, { thumb })), campos.stub === 'on', fecha || null, disciplina.trim() || null, uid],
+      )
+      await c.query('INSERT INTO permisos (usuario_id, nodo_id, rol, otorgado_por) VALUES ($1, $2, $3, $1)', [uid, id, DUENX])
+      return null
+    })
+    if (error) return { error, campos }
+  } catch (e) {
+    if (choca(e, 'nodos_slug_unico')) return { error: TOMADO, campos }
+    console.error('crearNodo', e)
+    return { error: 'No se pudo crear el nodo', campos }
+  }
+  redirect(`/panel?nodo=${id}${formData.get('desde') === 'red' ? '&desde=red' : ''}`, RedirectType.replace)
+}
+
+// Cambiar el nickname (DATA-12): acción `editar`, así que también editorx. El viejo queda en slugs_anteriores para este nodo
+// (redirige y nadie más lo toma); volver a uno propio anterior vale. La versión se compara con la fila bloqueada (FOR UPDATE),
+// antes de escribir nada: equivale a la condición en el UPDATE y no obliga a lanzar para deshacer. La carrera entre dos
+// renombres al mismo slug viejo es el ponytail de 005_slugs.sql.
+export async function renombrarSlug(_prev: Estado, formData: FormData): Promise<Estado> {
+  const nodoId = texto(formData, 'nodoId')
+  const version = texto(formData, 'version')
+  const slug = texto(formData, 'slug').trim()
+  const campos = { slug }
+
+  const uid = await usuarioId()
+  if (!uid) return { error: 'Tu sesión venció, volvé a entrar', campos }
+  if (!ID.test(nodoId)) return { error: 'Nodo inválido', campos }
+  const invalido = slugValido(slug)
+  if (invalido) return { error: invalido, campos }
+  try {
+    if (!(await autorizar(pool, uid, nodoId, 'editar'))) return { error: 'No tenés permiso sobre este nodo', campos }
+    const error = await transaccion(async (c) => {
+      const { rows } = await c.query<{ slug: string; version: string | null }>(
+        'SELECT slug, updated_at::text AS version FROM nodos WHERE id = $1 AND borrado_en IS NULL FOR UPDATE', [nodoId],
+      )
+      if (!rows[0]) return 'Ese nodo ya no existe'
+      if ((rows[0].version ?? '') !== version) return 'Otra persona cambió esto, recargá'
+      if (rows[0].slug === slug) return null
+      if ((await c.query('SELECT 1 FROM slugs_anteriores WHERE slug = $1 AND nodo_id <> $2', [slug, nodoId])).rowCount) return TOMADO
+      await c.query('DELETE FROM slugs_anteriores WHERE slug = $1 AND nodo_id = $2', [slug, nodoId])
+      await c.query('INSERT INTO slugs_anteriores (slug, nodo_id) VALUES ($1, $2) ON CONFLICT (slug) DO NOTHING', [rows[0].slug, nodoId])
+      await c.query('UPDATE nodos SET slug = $2, updated_by = $3, updated_at = now() WHERE id = $1', [nodoId, slug, uid])
+      return null
+    })
+    if (error) return { error, campos }
+  } catch (e) {
+    if (choca(e, 'nodos_slug_unico')) return { error: TOMADO, campos }
+    console.error('renombrarSlug', e)
+    return { error: 'No se pudo cambiar el nickname', campos }
+  }
   revalidatePath('/panel')
   return { ok: true }
 }

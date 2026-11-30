@@ -22,6 +22,13 @@ export function slugValido(s: string): string | null {
   return null
 }
 
+// El i-ésimo candidato del nickname de un nodo nuevo (D-59, crearNodo): sufijo -i desde el segundo, cortado para que
+// con sufijo no pase de 80 (nodos_slug_forma) y sin guion al final. Quien llama sigue hasta uno válido y libre.
+export function slugCandidato(label: string, i: number): string {
+  const suf = i > 1 ? `-${i}` : ''
+  return slugDe(label).slice(0, 80 - suf.length).replace(/-+$/, '') + suf
+}
+
 // El slug es la columna `nodos.slug` (005, D-59): renombrar el label ya no cambia la URL. Se registran primero los que
 // la traen; derivar del label (D-19) queda para lo que no la trae: la fixture, y el import, que la puebla con esto mismo.
 export function indexarSlugs(nodos: readonly Pick<NodoGrafo, 'id' | 'label' | 'slug'>[]): IndiceSlugs {

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { FORMA_SLUG, indexarSlugs, rutaDe, slugDe, slugValido } from './slugs.ts'
+import { FORMA_SLUG, indexarSlugs, rutaDe, slugCandidato, slugDe, slugValido } from './slugs.ts'
 import type { NodoGrafo, NodeType } from '../../types/vista.ts'
 
 const n = (id: string, label: string, nodeType: NodeType = 'ENTIDAD', slug?: string): NodoGrafo =>
@@ -44,6 +44,21 @@ test('slugValido (D-59)', () => {
   assert.match(slugValido('a'.repeat(81)) ?? '', /hasta 80/)
   assert.equal(slugValido('a'.repeat(80)), null)
   for (const label of ['Tropical Poncho', 'SOMA beta']) assert.equal(slugValido(slugDe(label)), null)
+})
+
+test('slugCandidato: un label largo da un nickname válido de hasta 80, con y sin sufijo (D-59)', () => {
+  assert.equal(slugCandidato('Panel', 1), 'panel')
+  assert.equal(slugCandidato('Panel', 2), 'panel-2')
+  // 120 caracteres; el corte cae justo después de un espacio, así que sin el replace quedaría un guion al final.
+  const largo = 'Una obra colectiva con un nombre larguísimo '.repeat(3).slice(0, 120)
+  for (const i of [1, 2, 10, 123]) {
+    const s = slugCandidato(largo, i)
+    assert.ok(s.length <= 80, s)
+    assert.equal(slugValido(s), null, s)
+  }
+  const corte = 'a'.repeat(79) + ' b'
+  assert.equal(slugCandidato(corte, 1), 'a'.repeat(79))
+  assert.equal(slugCandidato(corte, 2), 'a'.repeat(78) + '-2')
 })
 
 test('el slug de la columna gana sobre el label (renombrar no cambia la URL)', () => {

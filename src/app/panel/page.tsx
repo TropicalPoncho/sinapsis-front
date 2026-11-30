@@ -12,7 +12,8 @@ import bloquesJson from '../../lib/red/bloques.json'
 import { validarCrecimiento } from '../../lib/crecimiento/config'
 import { cerrarSesion, entrarConGoogle } from './acciones'
 import Cerrar from './Cerrar'
-import FormNodo from './FormNodo'
+import FormNodo, { FormCrear, FormSlug } from './FormNodo'
+import type { Subtipo } from './FormNodo'
 import { FormCrecimiento, FormFicha } from './FormFicha'
 
 export const dynamic = 'force-dynamic'
@@ -58,13 +59,14 @@ async function ConSesion({ uid, nodo, deRed }: { uid: string; nodo?: string; deR
       {items.map((n) => <li key={n.id}><Link replace href={hrefDe(n.id)} className="underline">{n.label}</Link></li>)}
     </ul>
   )
-  const [{ rows: nodos }, { rows: u }] = await Promise.all([
+  const [{ rows: nodos }, { rows: u }, { rows: subtipos }] = await Promise.all([
     pool.query<Item>(
       `SELECT n.id, n.label FROM permisos p JOIN nodos n ON n.id = p.nodo_id
         WHERE p.usuario_id = $1 AND n.borrado_en IS NULL ORDER BY n.label`,
       [uid],
     ),
     pool.query<{ es_admin: boolean }>('SELECT es_admin FROM "user" WHERE id = $1', [uid]),
+    pool.query<Subtipo>('SELECT codigo, node_type, label FROM subtipos ORDER BY label'),
   ])
   // AUTH-05: lo curado sin dueñx lo edita el admin (autorizar ya lo deja); esta lista es solo cómo llega.
   const curados = u[0]?.es_admin
@@ -80,6 +82,10 @@ async function ConSesion({ uid, nodo, deRed }: { uid: string; nodo?: string; deR
       <nav aria-label="Tus nodos">
         {nodos.length === 0 ? <p>Todavía no controlás ningún nodo.</p> : lista(nodos)}
       </nav>
+      <details>
+        <summary className="cursor-pointer">Crear un nodo</summary>
+        <FormCrear subtipos={subtipos} deRed={deRed} />
+      </details>
       {curados && (
         <details>
           <summary className="cursor-pointer">Nodos sin dueñx ({curados.length})</summary>
@@ -98,11 +104,11 @@ async function ConSesion({ uid, nodo, deRed }: { uid: string; nodo?: string; deR
 async function Editor({ uid, nodoId, esAdmin, deRed }: { uid: string; nodoId: string; esAdmin: boolean; deRed: boolean }) {
   if (!/^[\w-]{1,64}$/.test(nodoId) || !(await autorizar(pool, uid, nodoId, 'editar'))) return <p role="alert">No tenés permiso sobre este nodo</p>
   const { rows } = await pool.query<{
-    id: string; node_type: string; label: string; descripcion_breve: string | null; subtipo: string; fecha: string | null
+    id: string; node_type: string; label: string; slug: string; descripcion_breve: string | null; subtipo: string; fecha: string | null
     disciplina: string | null; thumb: string | null; color: string | null; shape: string | null; version: string | null
     ficha: Record<string, unknown> | null
   }>(
-    `SELECT id, node_type, label, descripcion_breve, subtipo, to_char(fecha, 'YYYY-MM-DD') AS fecha, disciplina, thumb,
+    `SELECT id, node_type, label, slug, descripcion_breve, subtipo, to_char(fecha, 'YYYY-MM-DD') AS fecha, disciplina, thumb,
             viz_params->>'color' AS color, viz_params->>'shape' AS shape, updated_at::text AS version, metadata->'ficha' AS ficha
        FROM nodos WHERE id = $1 AND borrado_en IS NULL`,
     [nodoId],
@@ -128,6 +134,7 @@ async function Editor({ uid, nodoId, esAdmin, deRed }: { uid: string; nodoId: st
         subtipo: n.subtipo, fecha: n.fecha ?? '', disciplina: n.disciplina ?? '', thumb: n.thumb ?? '',
         color: n.color ?? '#ffffff', shape: n.shape ?? '',
       }} />
+      <FormSlug nodo={{ id: n.id, version, slug: n.slug }} />
       {/* Un área es una neurona navegable, no contenido: no tiene ficha (misma regla que el import). */}
       {n.node_type !== 'AGRUPACION' && (
         <FormFicha nodo={{ id: n.id, version, nodeType: n.node_type }}

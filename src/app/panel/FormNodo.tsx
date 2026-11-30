@@ -1,7 +1,7 @@
 'use client'
 // Editor de un nodo que controlás (AUTH-04, OBRA-01). El node_type se muestra pero no se edita (Decisión 1 de 04.2-04).
-import { useActionState } from 'react'
-import { borrarNodo, guardarNodo } from './acciones'
+import { useActionState, useState } from 'react'
+import { borrarNodo, crearNodo, guardarNodo, renombrarSlug } from './acciones'
 
 export type NodoEditable = {
   id: string; version: string; nodeType: string; label: string; descripcion: string; subtipo: string; fecha: string
@@ -83,5 +83,81 @@ export default function FormNodo({ nodo, subtipos, shapes, puedeBorrar, deRed }:
       </details>
     )}
     </>
+  )
+}
+
+export type Subtipo = { codigo: string; node_type: string; label: string }
+const TIPOS = [['ENTIDAD', 'Entidad (persona, colectivo, productora…)'], ['OBRA', 'Obra'], ['EVENTO', 'Evento'], ['AGRUPACION', 'Agrupación (serie, ciclo, área…)']]
+
+// Crear un nodo (D-55, PERM-01): quien lo crea queda dueñx. El subtipo se filtra en el cliente por el tipo elegido; la acción lo
+// vuelve a validar contra la base.
+export function FormCrear({ subtipos, deRed }: { subtipos: Subtipo[]; deRed: boolean }) {
+  const [estado, accion, pendiente] = useActionState(crearNodo, null)
+  const v = (k: string) => estado?.campos?.[k] ?? ''
+  // El tipo es estado de React (el reset del form no lo toca): con él cambia la lista de subtipos.
+  const [tipo, setTipo] = useState('ENTIDAD')
+  const opciones = subtipos.filter((s) => s.node_type === tipo)
+  return (
+    <form action={accion} className="mt-3 flex flex-col gap-3">
+      {deRed && <input type="hidden" name="desde" value="red" />}
+      <label className={ETIQUETA}>Tipo
+        <select name="node_type" value={tipo} onChange={(e) => setTipo(e.target.value)} className={CAMPO}>
+          {TIPOS.map(([t, l]) => <option key={t} value={t}>{l}</option>)}
+        </select>
+      </label>
+      <label className={ETIQUETA}>Subtipo
+        <select key={`${tipo}:${v('subtipo')}`} name="subtipo" defaultValue={v('subtipo') || opciones[0]?.codigo} className={CAMPO}>
+          {opciones.map((s) => <option key={s.codigo} value={s.codigo}>{s.label}</option>)}
+        </select>
+      </label>
+      <label className={ETIQUETA}>Nombre
+        <input name="label" required defaultValue={v('label')} className={CAMPO} />
+      </label>
+      <label className={ETIQUETA}>Descripción breve
+        <textarea name="descripcion" maxLength={200} rows={2} defaultValue={v('descripcion')} className={CAMPO} />
+      </label>
+      <label className={ETIQUETA}>Nickname (la URL; si lo dejás vacío, sale del nombre)
+        <input name="slug" defaultValue={v('slug')} maxLength={80} className={CAMPO} />
+      </label>
+      <label className={ETIQUETA}>Fecha
+        <input type="date" name="fecha" defaultValue={v('fecha')} className={CAMPO} />
+      </label>
+      <label className={ETIQUETA}>Disciplina
+        <input name="disciplina" defaultValue={v('disciplina')} className={CAMPO} />
+      </label>
+      <label className={ETIQUETA}>Imagen (clave relativa en minúscula, por ejemplo obras/nudo.png)
+        <input name="thumb" defaultValue={v('thumb')} className={CAMPO} />
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="stub" defaultChecked={v('stub') === 'on'} /> Es de otra persona que todavía no tiene cuenta
+      </label>
+      <div className="flex items-center gap-3">
+        <button type="submit" disabled={pendiente} className="rounded bg-white px-4 py-2 text-black disabled:opacity-50">
+          {pendiente ? 'Creando…' : 'Crear'}
+        </button>
+        <p aria-live="polite" className="text-sm text-white/80">{estado?.error ?? ''}</p>
+      </div>
+    </form>
+  )
+}
+
+// Cambiar el nickname (DATA-12): el viejo redirige al nuevo y queda reservado para este nodo.
+export function FormSlug({ nodo }: { nodo: { id: string; version: string; slug: string } }) {
+  const [estado, accion, pendiente] = useActionState(renombrarSlug, null)
+  return (
+    <form action={accion} className="flex flex-col gap-2">
+      <input type="hidden" name="nodoId" value={nodo.id} />
+      <input type="hidden" name="version" value={nodo.version} />
+      <label className={ETIQUETA}>Nickname
+        <input name="slug" required maxLength={80} defaultValue={estado?.campos?.slug ?? nodo.slug} className={CAMPO} />
+      </label>
+      <p className="text-xs text-white/60">La URL vieja va a seguir llevando acá.</p>
+      <div className="flex items-center gap-3">
+        <button type="submit" disabled={pendiente} className="rounded border border-white/40 px-4 py-2 disabled:opacity-50">
+          {pendiente ? 'Cambiando…' : 'Cambiar nickname'}
+        </button>
+        <p aria-live="polite" className="text-sm text-white/80">{estado?.error ?? (estado?.ok ? 'Listo' : '')}</p>
+      </div>
+    </form>
   )
 }
