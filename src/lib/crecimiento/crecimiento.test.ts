@@ -6,7 +6,7 @@ import { azar } from './prng.ts'
 import { generar, VERSION } from './dendrita.ts'
 import type { Estructura } from './dendrita.ts'
 import { estructuraDe, grosores, hastaPaso, opacidades, PASOS_MINI, PISO_MINI, pasosMini, segmentosHasta } from './estructura.ts'
-import { RAICES_MAX, SEGMENTOS_MAX, validarCrecimiento } from './config.ts'
+import { ajustarCrecimiento, RAICES_MAX, SEGMENTOS_MAX, validarCrecimiento } from './config.ts'
 import { offsetDeCabeceras, pasoDeIngreso, pasosEn, perillasDe, suave, tiempoDe } from './tiempo.ts'
 
 const SEMILLA = 20261205
@@ -350,4 +350,16 @@ test('validarCrecimiento: el borde de confianza acepta la config buena y rechaza
   // una raíz tardía válida pasa, con su desde, y la que no lo trae queda sin la clave
   const conTardia = { ...BUENA, raices: [{ id: 'tp' }, { id: 'bg' }, { id: 'p1', desde: '2026-11-30T00:00:00-03:00' }, { id: 'p2' }] }
   assert.deepEqual(validarCrecimiento(conTardia), conTardia)
+})
+
+test('ajustarCrecimiento: el reset cambia solo inicio/semilla, valida y no deja pasar una config rota', () => {
+  const ahora = new Date('2026-11-27T15:04:05.678Z')
+  const r = ajustarCrecimiento(BUENA, { inicio: 'ahora' }, ahora)
+  assert.equal(r.inicio, '2026-11-27T15:04:05Z') // sin milisegundos: el ISO del borde no los acepta
+  assert.deepEqual({ ...r, inicio: BUENA.inicio }, BUENA)
+  assert.equal(ajustarCrecimiento(BUENA, { semilla: 7 }, ahora).semilla, 7)
+  assert.deepEqual(ajustarCrecimiento(BUENA, {}, ahora), BUENA)
+  assert.throws(() => ajustarCrecimiento(BUENA, { inicio: '2099-01-01T00:00:00Z' }, ahora), /posterior/) // inicio después del fin
+  assert.throws(() => ajustarCrecimiento(BUENA, { semilla: -1 }, ahora), /semilla/)
+  assert.throws(() => ajustarCrecimiento(undefined, { inicio: 'ahora' }, ahora), /semilla/) // nodo sin crecimiento: no lo inventa
 })

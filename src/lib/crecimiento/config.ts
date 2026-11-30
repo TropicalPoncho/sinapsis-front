@@ -62,3 +62,14 @@ export function validarCrecimiento(x: unknown, descartes?: string[]): ConfigCrec
   }
   return { semilla: semilla as number, algoritmo: algoritmo as Algoritmo, inicio: inicio as string, fin: fin as string, n: n as number, raices: limpias }
 }
+
+// Reset del crecimiento (scripts/crecimiento.ts): no hay estado que borrar, solo config. `inicio: 'ahora'` lo hace arrancar de cero; otra
+// `semilla` da otra forma con el mismo algoritmo. Cambiar el algoritmo sigue siendo una versión nueva, no un ajuste acá.
+export function ajustarCrecimiento(actual: unknown, cambios: { inicio?: string; semilla?: number }, ahora: Date): ConfigCrecimiento {
+  const inicio = cambios.inicio === 'ahora' ? ahora.toISOString().slice(0, 19) + 'Z' : cambios.inicio
+  const nueva = { ...(esObj(actual) ? actual : {}), ...(inicio !== undefined && { inicio }), ...(cambios.semilla !== undefined && { semilla: cambios.semilla }) }
+  const descartes: string[] = []
+  const limpia = validarCrecimiento(nueva, descartes)
+  if (!limpia) throw new Error(descartes[0] ?? 'crecimiento inválido')
+  return limpia
+}
