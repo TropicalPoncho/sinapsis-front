@@ -8,9 +8,10 @@ import { revalidatePath } from 'next/cache'
 import { auth, usuarioId } from '../../lib/auth'
 import { choca, pool, transaccion } from '../../lib/db'
 import { autorizar, DUENX } from '../../lib/cuentas/autorizar'
+import { destinoEntradaValido } from '../../lib/cuentas/invitacion'
 import { erroresNodo, SHAPES_VALIDAS, vizParamsDe } from '../../lib/red/validar'
 import { slugCandidato, slugValido } from '../../lib/red/slugs'
-import { esquemaDe, esquemaDeFicha, horarioOk, thumbOk, validarDetalle } from '../../lib/red/detalle'
+import { esquemaDe, esquemaDeFicha, HTML, horarioOk, thumbOk, validarDetalle } from '../../lib/red/detalle'
 import type { BloqueDef } from '../../lib/red/detalle'
 import bloquesJson from '../../lib/red/bloques.json'
 import { validarCrecimiento } from '../../lib/crecimiento/config'
@@ -23,14 +24,49 @@ const ID = /^[\w-]{1,64}$/
 const alPanel = (fd: FormData) => redirect(fd.get('desde') === 'red' ? '/panel?desde=red' : '/panel', RedirectType.replace)
 
 // Login por Server Action, sin cliente de Better Auth en el navegador: nextCookies() reenvía la cookie de estado del OAuth.
-// callbackURL fijo (T-04.2-06): no sale del cliente.
-export async function entrarConGoogle() {
+// El destino sale del form pero solo puede ser /panel o una invitación (destinoEntradaValido, T-04.2-28); el hook de auth.ts lee
+// la invitación de ese mismo callbackURL.
+const destinoDe = (fd: FormData) => {
+  const cb = fd.get('callbackURL')
+  return destinoEntradaValido(cb) ? cb : '/panel'
+}
+
+export async function entrarConGoogle(formData: FormData) {
+  const destino = destinoDe(formData)
   const { url } = await auth.api.signInSocial({
-    body: { provider: 'google', callbackURL: '/panel', errorCallbackURL: '/panel' },
+    body: { provider: 'google', callbackURL: destino, errorCallbackURL: destino },
     headers: await headers(),
   })
-  if (!url) redirect('/panel?error=1', RedirectType.replace)
+  if (!url) redirect(`${destino}?error=1`, RedirectType.replace)
   redirect(url)
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+// Link por email (D-54). Pase lo que pase, la misma redirección (sin enumeración, T-04.2-26): quién recibe el link lo decide
+// sendMagicLink en auth.ts. Va por auth.handler y no por auth.api porque el rate limit de Better Auth (storage 'database') solo
+// corre en el router HTTP: así la Server Action no lo saltea (T-04.2-27). La IP sale de los mismos headers (x-forwarded-for).
+export async function entrarConEmail(formData: FormData) {
+  const destino = destinoDe(formData)
+  const email = String(formData.get('email') ?? '').trim()
+  const nombre = String(formData.get('nombre') ?? '').trim()
+  if (email.length <= 254 && EMAIL.test(email) && nombre.length <= 80 && !HTML.test(nombre)) {
+    try {
+      const h = new Headers(await headers())
+      h.set('content-type', 'application/json')
+      h.delete('content-length')
+      const r = await auth.handler(new Request(new URL('/api/auth/sign-in/magic-link', process.env.BETTER_AUTH_URL), {
+        method: 'POST',
+        headers: h,
+        // name solo se usa si la cuenta se crea ahora; es lo que ve quien invitó ("usada por").
+        body: JSON.stringify({ email, name: nombre || undefined, callbackURL: destino, errorCallbackURL: destino }),
+      }))
+      if (!r.ok) console.error('entrarConEmail', r.status)
+    } catch (e) {
+      console.error('entrarConEmail', e)
+    }
+  }
+  redirect(`${destino}?enviado=1`, RedirectType.replace)
 }
 
 export async function cerrarSesion(formData: FormData) {

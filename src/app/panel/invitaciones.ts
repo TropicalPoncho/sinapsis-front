@@ -3,6 +3,7 @@
 // crea neuronas. Mismo orden que acciones.ts: sesión → autorizar → validar → escribir. El token en claro solo vuelve una vez en el
 // estado de crearInvitacion; en la base queda sha256 y nunca se loguea (T-04.2-29).
 import { revalidatePath } from 'next/cache'
+import { redirect, RedirectType } from 'next/navigation'
 import { usuarioId } from '../../lib/auth'
 import { pool, transaccion } from '../../lib/db'
 import { autorizar, DUENX, EDITORX } from '../../lib/cuentas/autorizar'
@@ -125,4 +126,44 @@ export async function resolverReclamo(id: string, aprobar: boolean): Promise<Res
   }
   revalidatePath('/panel')
   return { ok: aprobar ? 'Reclamo aprobado' : 'Reclamo rechazado' }
+}
+
+// Aceptar (VINC-04, AUTH-03): el único lugar donde se consume una invitación, siempre por POST (abrir el link no escribe nada:
+// los bots de vista previa lo abren). El UPDATE condicional ... RETURNING es el uso único sin locks: dos Aceptar del mismo link,
+// desde una o dos cuentas, dan el permiso una sola vez. No crea nodos: da un permiso sobre el nodo que ya existe.
+export async function aceptarInvitacion(token: string) {
+  const aca = `/invitacion/${encodeURIComponent(token)}`
+  const uid = await usuarioId()
+  if (!uid) redirect(aca, RedirectType.replace)
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) redirect(`${aca}?error=1`, RedirectType.replace)
+  let nodo: string | null = null
+  try {
+    nodo = await transaccion(async (c) => {
+      const { rows } = await c.query<{ nodo_id: string; rol: string; creada_por: string }>(
+        `UPDATE invitaciones i SET usada_por = $2, usada_en = now()
+          WHERE i.token_hash = $1 AND i.usada_en IS NULL AND i.revocada_en IS NULL AND i.vence_en > now()
+            AND EXISTS (SELECT 1 FROM nodos n WHERE n.id = i.nodo_id AND n.borrado_en IS NULL)
+          RETURNING i.nodo_id, i.rol, i.creada_por`,
+        [hashToken(token), uid],
+      )
+      const inv = rows[0]
+      if (!inv) return null
+      // Sube un editorx a dueñx; nunca baja a nadie.
+      await c.query(
+        `INSERT INTO permisos (usuario_id, nodo_id, rol, otorgado_por) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (usuario_id, nodo_id) DO UPDATE SET rol = EXCLUDED.rol, otorgado_por = EXCLUDED.otorgado_por
+         WHERE permisos.rol = $5 AND EXCLUDED.rol = $6`,
+        [uid, inv.nodo_id, inv.rol, inv.creada_por, EDITORX, DUENX],
+      )
+      if (inv.rol === DUENX) {
+        await c.query('UPDATE nodos SET is_stub = false, updated_by = $2, updated_at = now() WHERE id = $1', [inv.nodo_id, uid])
+      }
+      return inv.nodo_id
+    })
+  } catch (e) {
+    console.error('aceptarInvitacion', (e as Error)?.message) // nunca el token
+  }
+  if (!nodo) redirect(`${aca}?error=1`, RedirectType.replace)
+  revalidatePath('/panel')
+  redirect(`/panel?nodo=${encodeURIComponent(nodo)}`, RedirectType.replace)
 }

@@ -10,7 +10,8 @@ import { esquemaDe, esquemaDeFicha } from '../../lib/red/detalle'
 import type { BloqueDef } from '../../lib/red/detalle'
 import bloquesJson from '../../lib/red/bloques.json'
 import { validarCrecimiento } from '../../lib/crecimiento/config'
-import { cerrarSesion, entrarConGoogle } from './acciones'
+import { cerrarSesion } from './acciones'
+import Entrar from './Entrar'
 import Cerrar from './Cerrar'
 import FormNodo, { FormCrear, FormSlug } from './FormNodo'
 import type { Subtipo } from './FormNodo'
@@ -27,10 +28,10 @@ export const dynamic = 'force-dynamic'
 // { ok | error } de las acciones de vinculos.ts sirve a quien las llama directo.
 const enForm = (accion: () => Promise<unknown>) => accion as () => Promise<void>
 
-type Props = { searchParams: Promise<{ nodo?: string; error?: string; desde?: string }> }
+type Props = { searchParams: Promise<{ nodo?: string; error?: string; desde?: string; enviado?: string }> }
 
 export default async function Panel({ searchParams }: Props) {
-  const { nodo, error, desde } = await searchParams
+  const { nodo, error, desde, enviado } = await searchParams
   const uid = await usuarioId()
   const deRed = desde === 'red'
   return (
@@ -40,21 +41,17 @@ export default async function Panel({ searchParams }: Props) {
           <h1 className="text-2xl">Tu panel</h1>
           <Cerrar desde={deRed} />
         </header>
-        {uid ? <ConSesion uid={uid} nodo={nodo} deRed={deRed} /> : <SinSesion error={!!error} />}
+        {uid ? <ConSesion uid={uid} nodo={nodo} deRed={deRed} /> : <SinSesion error={!!error} enviado={!!enviado} />}
       </main>
     </div>
   )
 }
 
-function SinSesion({ error }: { error: boolean }) {
+function SinSesion({ error, enviado }: { error: boolean; enviado: boolean }) {
   return (
     <section className="flex flex-col gap-4">
       <p>Desde acá cada creadxr edita los nodos que controla.</p>
-      {/* Mensaje fijo: el texto del parámetro nunca se muestra. */}
-      {error && <p role="alert">No pudimos hacerte entrar. Si es tu primera vez, hace falta una invitación.</p>}
-      <form action={entrarConGoogle}>
-        <button type="submit" className="rounded bg-white px-4 py-2 text-black">Entrar con Google</button>
-      </form>
+      <Entrar callbackURL="/panel" error={error} enviado={enviado} />
     </section>
   )
 }

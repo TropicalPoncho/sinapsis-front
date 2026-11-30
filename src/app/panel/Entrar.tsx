@@ -1,0 +1,34 @@
+// La entrada, compartida por /panel y /invitacion/<token> (RSC, sin JS de cliente). Primero el email: Google no anda dentro del
+// navegador de WhatsApp o Instagram, que es por donde llegan las invitaciones (Pitfall 1). Los dos forms llevan el callbackURL,
+// que es de donde el hook de auth.ts lee la invitación.
+import { entrarConEmail, entrarConGoogle } from './acciones'
+// Las clases de FormNodo, copiadas: sus constantes viven en un módulo 'use client' y en un RSC serían referencias de cliente.
+const CAMPO = 'rounded border border-white/20 bg-black/40 p-2 text-white'
+const ETIQUETA = 'flex flex-col gap-1 text-sm text-white/70'
+
+type Props = { callbackURL: string; enviado?: boolean; error?: boolean }
+
+export default function Entrar({ callbackURL, enviado, error }: Props) {
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Mensajes fijos: el texto de los parámetros nunca se muestra. */}
+      {enviado && <p role="status">Si este email puede entrar, te llegó un link. Vence en 5 minutos.</p>}
+      {error && <p role="alert">No pudimos hacerte entrar. Si es tu primera vez, hace falta una invitación.</p>}
+      <form action={entrarConEmail} className="flex flex-col gap-3">
+        <input type="hidden" name="callbackURL" value={callbackURL} />
+        <label className={ETIQUETA}>Tu email
+          <input type="email" name="email" required maxLength={254} autoComplete="email" className={CAMPO} />
+        </label>
+        <label className={ETIQUETA}>Tu nombre (solo la primera vez; lo ve quien te invitó)
+          <input name="nombre" maxLength={80} autoComplete="name" className={CAMPO} />
+        </label>
+        <button type="submit" className="self-start rounded bg-white px-4 py-2 text-black">Mandame un link</button>
+      </form>
+      <form action={entrarConGoogle}>
+        <input type="hidden" name="callbackURL" value={callbackURL} />
+        <button type="submit" className="rounded border border-white/40 px-4 py-2">Entrar con Google</button>
+      </form>
+      <p className="text-sm text-white/70">Si abriste esto desde WhatsApp o Instagram, abrilo en tu navegador para entrar con Google.</p>
+    </div>
+  )
+}
