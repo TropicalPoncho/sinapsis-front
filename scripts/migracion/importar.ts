@@ -11,6 +11,8 @@ import type { BloqueDef } from '../../src/lib/red/detalle.ts'
 import { erroresNodo, erroresVinculo, vizParamsDe } from '../../src/lib/red/validar.ts'
 // leerCsv da Record<string, string>: las columnas las garantiza el header del CSV, como antes de la extracción.
 import type { FilaNodo, FilaVinculo } from '../../src/lib/red/validar.ts'
+// D-59: la misma derivación que pobló 005, así una base cargada desde CSV queda igual que la migrada.
+import { indexarSlugs } from '../../src/lib/red/slugs.ts'
 
 // La metadata sale de las dos fuentes, normalizada en dumps.ts — el mismo módulo que usa
 // el export, para que ambas pasadas vean exactamente lo mismo.
@@ -92,6 +94,8 @@ function metadataDe(id: string): Record<string, unknown> {
   return { ...metadataDeFuentes.get(id), ...(id in fichas && { ficha }) }
 }
 
+const { slugPorId } = indexarSlugs(nodosACargar.map((f) => ({ id: f.id, label: f.label })))
+
 const nodosParaInsertar = nodosACargar.map((f) => {
   let thumb: string | null = f.thumb || null
   if (thumb?.startsWith('REVISAR:')) {
@@ -107,6 +111,7 @@ const nodosParaInsertar = nodosACargar.map((f) => {
     node_type: f.node_type,
     subtipo: f.subtipo.trim(),
     label: f.label,
+    slug: slugPorId.get(f.id)!,
     descripcion_breve: f.descripcion_breve || null,
     disciplina: f.disciplina || null,
     thumb,
@@ -142,17 +147,18 @@ await client.connect()
 try {
   await client.query('BEGIN')
   // ponytail: reemplazo total de la base. Sirve mientras la planilla y fichas.json sean la única fuente; con edición en vivo (M2)
-  // reimportar borraría lo cargado por lxs creadxrs. Salida: upsert por id, o no reimportar sobre producción antes de M2. Correrlo
-  // con un .env.local que apunte a Neon reemplaza producción entera (D-43).
+  // reimportar borraría lo cargado por lxs creadxrs, y el CASCADE vacía también permisos y slugs_anteriores. Correrlo con un
+  // .env.local que apunte a Neon reemplaza producción entera (D-43). El guard de D-58 (solo localhost, y nada cargado desde la
+  // web) llega en 04.2-06; hasta entonces, solo contra una base descartable.
   await client.query('TRUNCATE vinculos, nodos RESTART IDENTITY CASCADE')
 
   for (const n of nodosParaInsertar) {
     await client.query(
       `INSERT INTO nodos
-        (id, node_type, subtipo, label, descripcion_breve, thumb, viz_params, is_stub, fecha, disciplina, metadata)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        (id, node_type, subtipo, label, slug, descripcion_breve, thumb, viz_params, is_stub, fecha, disciplina, metadata)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
       [
-        n.id, n.node_type, n.subtipo, n.label, n.descripcion_breve, n.thumb,
+        n.id, n.node_type, n.subtipo, n.label, n.slug, n.descripcion_breve, n.thumb,
         JSON.stringify(n.viz_params), n.is_stub, n.fecha, n.disciplina,
         JSON.stringify(n.metadata),
       ]

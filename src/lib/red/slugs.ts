@@ -39,5 +39,6 @@ export function indexarSlugs(nodos: readonly Pick<NodoGrafo, 'id' | 'label' | 's
   return { idPorSlug, slugPorId }
 }
 
-export const rutaDe = (n: NodoGrafo, idx: IndiceSlugs): string =>
-  `/${n.nodeType === 'OBRA' || n.nodeType === 'EVENTO' ? 'obra' : 'entidad'}/${idx.slugPorId.get(n.id) ?? slugDe(n.label)}`
+export const prefijoDe = (t: NodoGrafo['nodeType']): 'obra' | 'entidad' => (t === 'OBRA' || t === 'EVENTO' ? 'obra' : 'entidad')
+
+export const rutaDe = (n: NodoGrafo, idx: IndiceSlugs): string => `/${prefijoDe(n.nodeType)}/${idx.slugPorId.get(n.id) ?? slugDe(n.label)}`
