@@ -1,27 +1,31 @@
-// Panel privado (D-60, UI-23): overlay sobre el canvas persistente, que sigue montado debajo (layout.tsx). Entrar y salir
-// es con <Link replace>, nunca con el navegar del Shell; adentro no se apilan entradas de historial.
+// Panel privado (D-60, UI-23): overlay sobre el canvas persistente, que sigue montado debajo (layout.tsx). Entrar es un <Link> desde
+// la red (`?desde=red`) y salir es Cerrar (Atrás); adentro todo Link y todo redirect es replace: el panel ocupa una sola entrada del
+// historial (Decisión 5 de 04.2-04). Nunca se usa el navegar del Shell.
 import Link from 'next/link'
 import { usuarioId } from '../../lib/auth'
 import { pool } from '../../lib/db'
-import { autorizar } from '../../lib/cuentas/autorizar'
+import { autorizar, DUENX } from '../../lib/cuentas/autorizar'
+import { SHAPES_VALIDAS } from '../../lib/red/validar'
 import { cerrarSesion, entrarConGoogle } from './acciones'
+import Cerrar from './Cerrar'
 import FormNodo from './FormNodo'
 
 export const dynamic = 'force-dynamic'
 
-type Props = { searchParams: Promise<{ nodo?: string; error?: string }> }
+type Props = { searchParams: Promise<{ nodo?: string; error?: string; desde?: string }> }
 
 export default async function Panel({ searchParams }: Props) {
-  const { nodo, error } = await searchParams
+  const { nodo, error, desde } = await searchParams
   const uid = await usuarioId()
+  const deRed = desde === 'red'
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 text-white">
       <main className="mx-auto flex max-w-[660px] flex-col gap-6 px-6 py-10">
         <header className="flex items-center justify-between">
           <h1 className="text-2xl">Tu panel</h1>
-          <Link replace href="/" className="underline">Cerrar</Link>
+          <Cerrar desde={deRed} />
         </header>
-        {uid ? <ConSesion uid={uid} nodo={nodo} /> : <SinSesion error={!!error} />}
+        {uid ? <ConSesion uid={uid} nodo={nodo} deRed={deRed} /> : <SinSesion error={!!error} />}
       </main>
     </div>
   )
@@ -40,23 +44,46 @@ function SinSesion({ error }: { error: boolean }) {
   )
 }
 
-async function ConSesion({ uid, nodo }: { uid: string; nodo?: string }) {
-  const { rows: nodos } = await pool.query<{ id: string; label: string }>(
-    `SELECT n.id, n.label FROM permisos p JOIN nodos n ON n.id = p.nodo_id
-      WHERE p.usuario_id = $1 AND n.borrado_en IS NULL ORDER BY n.label`,
-    [uid],
+type Item = { id: string; label: string }
+
+async function ConSesion({ uid, nodo, deRed }: { uid: string; nodo?: string; deRed: boolean }) {
+  const hrefDe = (id: string) => `/panel?nodo=${encodeURIComponent(id)}${deRed ? '&desde=red' : ''}`
+  const lista = (items: Item[]) => (
+    <ul className="flex flex-col gap-1">
+      {items.map((n) => <li key={n.id}><Link replace href={hrefDe(n.id)} className="underline">{n.label}</Link></li>)}
+    </ul>
   )
+  const [{ rows: nodos }, { rows: u }] = await Promise.all([
+    pool.query<Item>(
+      `SELECT n.id, n.label FROM permisos p JOIN nodos n ON n.id = p.nodo_id
+        WHERE p.usuario_id = $1 AND n.borrado_en IS NULL ORDER BY n.label`,
+      [uid],
+    ),
+    pool.query<{ es_admin: boolean }>('SELECT es_admin FROM "user" WHERE id = $1', [uid]),
+  ])
+  // AUTH-05: lo curado sin dueñx lo edita el admin (autorizar ya lo deja); esta lista es solo cómo llega.
+  const curados = u[0]?.es_admin
+    ? (await pool.query<Item>(
+      `SELECT n.id, n.label FROM nodos n
+        WHERE n.borrado_en IS NULL AND NOT EXISTS (SELECT 1 FROM permisos p WHERE p.nodo_id = n.id AND p.rol = $1)
+        ORDER BY n.label`,
+      [DUENX],
+    )).rows
+    : null
   return (
     <>
       <nav aria-label="Tus nodos">
-        {nodos.length === 0 ? <p>Todavía no controlás ningún nodo.</p> : (
-          <ul className="flex flex-col gap-1">
-            {nodos.map((n) => <li key={n.id}><Link replace href={`/panel?nodo=${encodeURIComponent(n.id)}`} className="underline">{n.label}</Link></li>)}
-          </ul>
-        )}
+        {nodos.length === 0 ? <p>Todavía no controlás ningún nodo.</p> : lista(nodos)}
       </nav>
+      {curados && (
+        <details>
+          <summary className="cursor-pointer">Nodos sin dueñx ({curados.length})</summary>
+          <nav aria-label="Nodos sin dueñx" className="mt-2">{lista(curados)}</nav>
+        </details>
+      )}
       {nodo && <Editor uid={uid} nodoId={nodo} />}
       <form action={cerrarSesion}>
+        {deRed && <input type="hidden" name="desde" value="red" />}
         <button type="submit" className="underline">Cerrar sesión</button>
       </form>
     </>
@@ -65,11 +92,25 @@ async function ConSesion({ uid, nodo }: { uid: string; nodo?: string }) {
 
 async function Editor({ uid, nodoId }: { uid: string; nodoId: string }) {
   if (!/^[\w-]{1,64}$/.test(nodoId) || !(await autorizar(pool, uid, nodoId, 'editar'))) return <p role="alert">No tenés permiso sobre este nodo</p>
-  const { rows } = await pool.query<{ id: string; label: string; descripcion_breve: string | null; version: string | null }>(
-    'SELECT id, label, descripcion_breve, updated_at::text AS version FROM nodos WHERE id = $1 AND borrado_en IS NULL',
+  const { rows } = await pool.query<{
+    id: string; node_type: string; label: string; descripcion_breve: string | null; subtipo: string; fecha: string | null
+    disciplina: string | null; thumb: string | null; color: string | null; shape: string | null; version: string | null
+  }>(
+    `SELECT id, node_type, label, descripcion_breve, subtipo, to_char(fecha, 'YYYY-MM-DD') AS fecha, disciplina, thumb,
+            viz_params->>'color' AS color, viz_params->>'shape' AS shape, updated_at::text AS version
+       FROM nodos WHERE id = $1 AND borrado_en IS NULL`,
     [nodoId],
   )
   const n = rows[0]
   if (!n) return <p role="alert">Ese nodo ya no existe</p>
-  return <FormNodo key={n.id} nodo={{ id: n.id, label: n.label, descripcion: n.descripcion_breve ?? '', version: n.version ?? '' }} />
+  const { rows: subtipos } = await pool.query<{ codigo: string; label: string }>(
+    'SELECT codigo, label FROM subtipos WHERE node_type = $1 ORDER BY label', [n.node_type],
+  )
+  return (
+    <FormNodo key={n.id} subtipos={subtipos} shapes={[...SHAPES_VALIDAS]} nodo={{
+      id: n.id, version: n.version ?? '', nodeType: n.node_type, label: n.label, descripcion: n.descripcion_breve ?? '',
+      subtipo: n.subtipo, fecha: n.fecha ?? '', disciplina: n.disciplina ?? '', thumb: n.thumb ?? '',
+      color: n.color ?? '#ffffff', shape: n.shape ?? '',
+    }} />
+  )
 }

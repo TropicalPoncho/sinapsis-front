@@ -101,8 +101,13 @@ export default function Shell() {
     return () => window.removeEventListener('popstate', onPop)
   }, [])
 
+  // Con /panel o /invitacion arriba, el Overlay sigue montado detrás (y su Esc global escuchando): la red no navega. Un pushState
+  // acá cambiaría la URL dejando el panel pintado encima (RESEARCH Patrón 6). Guarda única para navegar, volver e irAPaso.
+  const bloqueada = () => esPrivada(location.pathname)
+
   // pushState (Next lo parchea y sincroniza usePathname/useSearchParams); nunca router.push.
   const navegar = (url: string, t: Transicion) => {
+    if (bloqueada()) return
     // Una entrada idéntica a la actual deja un Atrás que no hace nada (G-09).
     if (url === location.pathname + location.search) return
     const i = (entradaRef.current?.idx ?? 0) + 1
@@ -111,7 +116,7 @@ export default function Shell() {
     urlsRef.current = registrar(urlsRef.current, i, url)
     history.pushState({ sinapsis: { idx: i, t } }, '', url)
   }
-  const volver = () => ((entradaRef.current?.idx ?? 0) > 0 ? history.back() : navegar('/', 'reemplazo'))
+  const volver = () => { if (!bloqueada()) { if ((entradaRef.current?.idx ?? 0) > 0) history.back(); else navegar('/', 'reemplazo') } }
 
   // Historial (D-51): los pasos hacia atrás de la pila del navegador, solo para mostrarlos. Con Navigation API se lee de ahí (sobrevive
   // a una recarga); sin ella, de `urlsRef`. Se lee en cada render: el Shell ya se renderiza en cada cambio de URL, y `ady` evita leerlo
@@ -124,7 +129,7 @@ export default function Shell() {
     return pasosAtras(nav.entries().map((e) => rel(e.url)), nav.currentEntry.index)
   })()
   // Elegir un paso es retroceder esos pasos: la misma salida que el botón Atrás (popstate -> coreografía), sin apilar entradas nuevas.
-  const irAPaso = (delta: number) => history.go(delta)
+  const irAPaso = (delta: number) => { if (!bloqueada()) history.go(delta) }
 
   // enfocar = misma Vista: red/prof/semilla se conservan.
   const enfocar = (id: string) => {

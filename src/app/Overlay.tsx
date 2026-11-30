@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { ArrowDown01FreeIcons, ArrowRight02FreeIcons, Cancel01FreeIcons, UnfoldLessFreeIcons, UnfoldMoreFreeIcons } from '@hugeicons/core-free-icons'
 import type { RefObject } from 'react'
@@ -308,6 +309,10 @@ export default function Overlay({ estado, mostrado, ady, idx, escena, fase, erro
       {/* <a> a propósito: la navegación la coreografía Shell vía navegar(); next/link la saltearía. */}
       {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
       {redNodo && <a className={'marca' + (visible ? ' marca--oculta' : '') + (visible && expandido ? ' marca--expandido' : '')} href="/" onClick={(e) => { e.preventDefault(); navegar('/', 'reemplazo') }}>Sinápsis</a>}
+
+      {/* UI-23: la entrada al panel privado. Es un Link de Next (no navegar): /panel sí renderiza y el Shell se queda en esta red.
+          `desde=red` hace que Cerrar sea Atrás (Decisión 5 de 04.2-04). */}
+      <Link href="/panel?desde=red" className="fixed right-2 top-1 z-[45] text-xs text-white/60 hover:text-white">Panel</Link>
 
       {itemsHistorial.length > 0 && <Historial items={itemsHistorial} conMenu={hayMenu} onElegir={irAPaso} />}
 
