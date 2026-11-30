@@ -4,7 +4,7 @@
 import Link from 'next/link'
 import { usuarioId } from '../../lib/auth'
 import { pool } from '../../lib/db'
-import { autorizar, DUENX } from '../../lib/cuentas/autorizar'
+import { autorizar, DUENX, EDITORX } from '../../lib/cuentas/autorizar'
 import { SHAPES_VALIDAS } from '../../lib/red/validar'
 import { esquemaDe, esquemaDeFicha } from '../../lib/red/detalle'
 import type { BloqueDef } from '../../lib/red/detalle'
@@ -16,7 +16,7 @@ import FormNodo, { FormCrear, FormSlug } from './FormNodo'
 import type { Subtipo } from './FormNodo'
 import FormVinculo from './FormVinculo'
 import type { Vinculable } from './FormVinculo'
-import { borrarVinculo } from './vinculos'
+import { aceptarSolicitud, borrarVinculo, cancelarSolicitud, quitarPermiso, rechazarSolicitud } from './vinculos'
 import { FormCrecimiento, FormFicha } from './FormFicha'
 
 export const dynamic = 'force-dynamic'
@@ -58,6 +58,7 @@ function SinSesion({ error }: { error: boolean }) {
 }
 
 type Item = { id: string; label: string }
+type Solicitud = { id: string; origen: string; destino: string; tipo_vinculo: string; rol: string | null; pidio: string; fecha: string }
 
 async function ConSesion({ uid, nodo, deRed }: { uid: string; nodo?: string; deRed: boolean }) {
   const hrefDe = (id: string) => `/panel?nodo=${encodeURIComponent(id)}${deRed ? '&desde=red' : ''}`
@@ -84,8 +85,53 @@ async function ConSesion({ uid, nodo, deRed }: { uid: string; nodo?: string; deR
       [DUENX],
     )).rows
     : null
+  // D-56, D-60: pendientes dirigidas a los nodos con cualquier permiso de la persona y, para el admin, a los que no tienen
+  // dueñx. Con el nombre de la cuenta que pidió, nunca el email.
+  const solicitudes = `SELECT s.id, o.label AS origen, d.label AS destino, s.tipo_vinculo, s.rol, u.name AS pidio,
+                              to_char(s.creada_en, 'YYYY-MM-DD') AS fecha
+                         FROM solicitudes_vinculo s JOIN nodos o ON o.id = s.origen JOIN nodos d ON d.id = s.destino
+                         JOIN "user" u ON u.id = s.pedida_por
+                        WHERE s.estado = 'pendiente' AND o.borrado_en IS NULL AND d.borrado_en IS NULL`
+  const [{ rows: paraVos }, { rows: pedidas }] = await Promise.all([
+    pool.query<Solicitud>(
+      `${solicitudes} AND (EXISTS (SELECT 1 FROM permisos p WHERE p.nodo_id = s.para_nodo AND p.usuario_id = $1)
+                      OR ($2 AND NOT EXISTS (SELECT 1 FROM permisos p WHERE p.nodo_id = s.para_nodo AND p.rol = $3)))
+        ORDER BY s.creada_en`,
+      [uid, !!u[0]?.es_admin, DUENX],
+    ),
+    pool.query<Solicitud>(`${solicitudes} AND s.pedida_por = $1 ORDER BY s.creada_en`, [uid]),
+  ])
+  const enPalabras = (s: Solicitud) => `${s.origen} → ${s.destino} · ${s.tipo_vinculo}${s.rol ? ` (${s.rol})` : ''}`
   return (
     <>
+      <p role="status">Solicitudes pendientes: {paraVos.length}</p>
+      {paraVos.length > 0 && (
+        <section aria-labelledby="para-vos" className="flex flex-col gap-2">
+          <h2 id="para-vos" className="text-lg">Solicitudes para vos</h2>
+          <ul className="flex flex-col gap-2 text-sm">
+            {paraVos.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-center gap-3">
+                <span>{enPalabras(s)} — pidió {s.pidio}, {s.fecha}</span>
+                <form action={enForm(aceptarSolicitud.bind(null, s.id))}><button type="submit" className="underline">Aceptar</button></form>
+                <form action={enForm(rechazarSolicitud.bind(null, s.id))}><button type="submit" className="underline">Rechazar</button></form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {pedidas.length > 0 && (
+        <section aria-labelledby="pediste" className="flex flex-col gap-2">
+          <h2 id="pediste" className="text-lg">Lo que pediste</h2>
+          <ul className="flex flex-col gap-2 text-sm">
+            {pedidas.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-center gap-3">
+                <span>{enPalabras(s)} — {s.fecha}</span>
+                <form action={enForm(cancelarSolicitud.bind(null, s.id))}><button type="submit" className="underline">Cancelar</button></form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <nav aria-label="Tus nodos">
         {nodos.length === 0 ? <p>Todavía no controlás ningún nodo.</p> : lista(nodos)}
       </nav>
@@ -136,6 +182,13 @@ async function Editor({ uid, nodoId, esAdmin, deRed }: { uid: string; nodoId: st
     ),
     pool.query<Vinculable>('SELECT slug, label, node_type FROM nodos WHERE borrado_en IS NULL AND id <> $1 ORDER BY label', [n.id]),
   ])
+  // Quién puede editar, solo para quien puede otorgar (dueñx o admin). Nombre de la cuenta, nunca el email (D-60).
+  const quienes = (await autorizar(pool, uid, n.id, 'otorgar'))
+    ? (await pool.query<{ usuario_id: string; name: string; rol: string }>(
+      `SELECT p.usuario_id, u.name, p.rol FROM permisos p JOIN "user" u ON u.id = p.usuario_id WHERE p.nodo_id = $1 ORDER BY p.rol, u.name`,
+      [n.id],
+    )).rows
+    : null
   const version = n.version ?? ''
   const puedeBorrar = await autorizar(pool, uid, n.id, 'borrar')
   const ficha = n.ficha ?? {}
@@ -180,6 +233,22 @@ async function Editor({ uid, nodoId, esAdmin, deRed }: { uid: string; nodoId: st
         )}
         <FormVinculo nodoId={n.id} opciones={vinculables} />
       </section>
+      {quienes && (
+        <section aria-labelledby="quienes" className="flex flex-col gap-2">
+          <h2 id="quienes" className="text-lg">Quién puede editar</h2>
+          <ul className="flex flex-col gap-2 text-sm">
+            {quienes.map((p) => (
+              <li key={p.usuario_id} className="flex items-center justify-between gap-3">
+                <span>{p.name} · {p.rol}</span>
+                {/* Decisión 3 de 04.2-05: dueñx quita editorx; un dueñx solo lo saca el admin. La acción lo vuelve a verificar. */}
+                {(p.rol === EDITORX || esAdmin) && (
+                  <form action={enForm(quitarPermiso.bind(null, n.id, p.usuario_id))}><button type="submit" className="underline">Quitar</button></form>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }

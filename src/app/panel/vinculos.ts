@@ -110,6 +110,93 @@ export async function crearVinculo(_prev: EstadoVinculo, formData: FormData): Pr
   }
 }
 
+const RESUELTA = 'Esta solicitud ya se resolvió'
+
+// Aceptar (D-56): solo quien puede vincular sobre para_nodo (dueñx o editorx de ese nodo, o el admin). Un co-controlador del
+// extremo que pidió no la aprueba. FOR UPDATE + estado = 'pendiente' dentro de la transacción: dos aceptaciones simultáneas
+// no crean nada dos veces (T-04.2-20). Si el vínculo ya estaba vigente, la solicitud se acepta igual.
+export async function aceptarSolicitud(id: string): Promise<EstadoVinculo> {
+  const uid = await usuarioId()
+  if (!uid) return { error: 'Tu sesión venció, volvé a entrar' }
+  if (!ID.test(id)) return { error: 'Solicitud inválida' }
+  try {
+    const error = await transaccion(async (c) => {
+      const { rows } = await c.query<Propuesto & { para_nodo: string; pedida_por: string }>(
+        `SELECT origen, destino, tipo_vinculo, rol, desde, hasta, para_nodo, pedida_por FROM solicitudes_vinculo
+          WHERE id = $1 AND estado = 'pendiente' FOR UPDATE`,
+        [id],
+      )
+      const s = rows[0]
+      if (!s) return RESUELTA
+      if (!(await autorizar(c, uid, s.para_nodo, 'vincular'))) return 'No controlás el nodo al que va esta solicitud'
+      const { rows: vivos } = await c.query<{ n: number }>(
+        'SELECT count(*)::int AS n FROM nodos WHERE id IN ($1, $2) AND borrado_en IS NULL', [s.origen, s.destino],
+      )
+      if (vivos[0].n === 2) await vincular(c, s, s.pedida_por, uid, [uid, s.pedida_por])
+      await c.query(`UPDATE solicitudes_vinculo SET estado = 'aceptada', resuelta_por = $2, resuelta_en = now() WHERE id = $1`, [id, uid])
+      return null
+    })
+    if (error) return { error }
+  } catch (e) {
+    console.error('aceptarSolicitud', e)
+    return { error: 'No se pudo aceptar' }
+  }
+  revalidatePath('/panel')
+  return { ok: 'Vínculo aceptado' }
+}
+
+// Rechazar: la misma autorización que aceptar, sobre para_nodo (que nunca cambia: se puede leer antes del UPDATE condicional).
+export async function rechazarSolicitud(id: string): Promise<EstadoVinculo> {
+  const uid = await usuarioId()
+  if (!uid) return { error: 'Tu sesión venció, volvé a entrar' }
+  if (!ID.test(id)) return { error: 'Solicitud inválida' }
+  const { rows } = await pool.query<{ para_nodo: string }>(
+    `SELECT para_nodo FROM solicitudes_vinculo WHERE id = $1 AND estado = 'pendiente'`, [id],
+  )
+  if (!rows[0]) return { error: RESUELTA }
+  if (!(await autorizar(pool, uid, rows[0].para_nodo, 'vincular'))) return { error: 'No controlás el nodo al que va esta solicitud' }
+  const { rowCount } = await pool.query(
+    `UPDATE solicitudes_vinculo SET estado = 'rechazada', resuelta_por = $2, resuelta_en = now() WHERE id = $1 AND estado = 'pendiente'`,
+    [id, uid],
+  )
+  if (!rowCount) return { error: RESUELTA }
+  revalidatePath('/panel')
+  return { ok: 'Solicitud rechazada' }
+}
+
+// Cancelar: solo quien la pidió.
+export async function cancelarSolicitud(id: string): Promise<EstadoVinculo> {
+  const uid = await usuarioId()
+  if (!uid) return { error: 'Tu sesión venció, volvé a entrar' }
+  if (!ID.test(id)) return { error: 'Solicitud inválida' }
+  const { rowCount } = await pool.query(
+    `UPDATE solicitudes_vinculo SET estado = 'cancelada', resuelta_por = $2, resuelta_en = now()
+      WHERE id = $1 AND estado = 'pendiente' AND pedida_por = $2`,
+    [id, uid],
+  )
+  if (!rowCount) return { error: RESUELTA }
+  revalidatePath('/panel')
+  return { ok: 'Solicitud cancelada' }
+}
+
+// Quitar un permiso (D-61, PERM-03; Decisión 3 de 04.2-05): quien puede `otorgar` sobre el nodo (dueñx o admin) quita filas
+// editorx; un dueñx solo lo saca el admin (un co-dueñx no echa a otro de una obra colectiva). El usuario llega del cliente: el
+// DELETE filtra por nodo y usuario, y el rol lo decide la base. Quitar el editorx no toca el vínculo INTEGRA que lo dio.
+export async function quitarPermiso(nodoId: string, usuario: string): Promise<EstadoVinculo> {
+  const uid = await usuarioId()
+  if (!uid) return { error: 'Tu sesión venció, volvé a entrar' }
+  if (!ID.test(nodoId) || !ID.test(usuario)) return { error: 'Permiso inválido' }
+  if (!(await autorizar(pool, uid, nodoId, 'otorgar'))) return { error: 'Solo quien es dueñx del nodo quita permisos' }
+  const { rowCount } = await pool.query(
+    `DELETE FROM permisos WHERE nodo_id = $1 AND usuario_id = $2
+        AND (rol = $3 OR (SELECT es_admin FROM "user" WHERE id = $4))`,
+    [nodoId, usuario, EDITORX, uid],
+  )
+  if (!rowCount) return { error: 'Ese permiso no se puede quitar desde acá' }
+  revalidatePath('/panel')
+  return { ok: 'Permiso quitado' }
+}
+
 // Borrado lógico (VINC-05): quien controla cualquiera de los dos extremos. Se usa con .bind(null, id) desde un form RSC.
 export async function borrarVinculo(id: string): Promise<EstadoVinculo> {
   const uid = await usuarioId()
