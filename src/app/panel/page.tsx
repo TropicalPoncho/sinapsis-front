@@ -86,7 +86,7 @@ async function ConSesion({ uid, nodo, deRed }: { uid: string; nodo?: string; deR
           <nav aria-label="Nodos sin dueñx" className="mt-2">{lista(curados)}</nav>
         </details>
       )}
-      {nodo && <Editor uid={uid} nodoId={nodo} esAdmin={!!u[0]?.es_admin} />}
+      {nodo && <Editor uid={uid} nodoId={nodo} esAdmin={!!u[0]?.es_admin} deRed={deRed} />}
       <form action={cerrarSesion}>
         {deRed && <input type="hidden" name="desde" value="red" />}
         <button type="submit" className="underline">Cerrar sesión</button>
@@ -95,7 +95,7 @@ async function ConSesion({ uid, nodo, deRed }: { uid: string; nodo?: string; deR
   )
 }
 
-async function Editor({ uid, nodoId, esAdmin }: { uid: string; nodoId: string; esAdmin: boolean }) {
+async function Editor({ uid, nodoId, esAdmin, deRed }: { uid: string; nodoId: string; esAdmin: boolean; deRed: boolean }) {
   if (!/^[\w-]{1,64}$/.test(nodoId) || !(await autorizar(pool, uid, nodoId, 'editar'))) return <p role="alert">No tenés permiso sobre este nodo</p>
   const { rows } = await pool.query<{
     id: string; node_type: string; label: string; descripcion_breve: string | null; subtipo: string; fecha: string | null
@@ -113,6 +113,7 @@ async function Editor({ uid, nodoId, esAdmin }: { uid: string; nodoId: string; e
     'SELECT codigo, label FROM subtipos WHERE node_type = $1 ORDER BY label', [n.node_type],
   )
   const version = n.version ?? ''
+  const puedeBorrar = await autorizar(pool, uid, n.id, 'borrar')
   const ficha = n.ficha ?? {}
   const obj = (x: unknown) => (typeof x === 'object' && x !== null && !Array.isArray(x) ? x as Record<string, unknown> : {})
   // D-52: el formulario del crecimiento solo para el admin y solo si el nodo ya tiene uno válido; las raíces se muestran por nombre.
@@ -122,7 +123,7 @@ async function Editor({ uid, nodoId, esAdmin }: { uid: string; nodoId: string; e
     : []
   return (
     <div key={n.id} className="flex flex-col gap-8">
-      <FormNodo subtipos={subtipos} shapes={[...SHAPES_VALIDAS]} nodo={{
+      <FormNodo subtipos={subtipos} shapes={[...SHAPES_VALIDAS]} puedeBorrar={puedeBorrar} deRed={deRed} nodo={{
         id: n.id, version, nodeType: n.node_type, label: n.label, descripcion: n.descripcion_breve ?? '',
         subtipo: n.subtipo, fecha: n.fecha ?? '', disciplina: n.disciplina ?? '', thumb: n.thumb ?? '',
         color: n.color ?? '#ffffff', shape: n.shape ?? '',

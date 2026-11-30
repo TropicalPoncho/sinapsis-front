@@ -118,7 +118,7 @@ export function FormCrecimiento({ nodo, config, raices }: {
         <input name="semilla" inputMode="numeric" defaultValue={v('semilla')} className={CAMPO} />
       </label>
       <label className={ETIQUETA}>Algoritmo
-        <select name="algoritmo" defaultValue={v('algoritmo')} className={CAMPO}>
+        <select key={v('algoritmo')} name="algoritmo" defaultValue={v('algoritmo')} className={CAMPO}>
           {ALGORITMOS.map((a) => <option key={a} value={a}>{a}</option>)}
         </select>
       </label>

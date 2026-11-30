@@ -28,7 +28,7 @@ interface Props {
   onEngineReady?: (engine: unknown) => void;
 }
 
-interface Tarea { sub: Subgrafo; enfocadoId: string | null; transicion: Transicion; estado: EstadoRed }
+interface Tarea { sub: Subgrafo; enfocadoId: string | null; transicion: Transicion; estado: EstadoRed; refresco: boolean }
 
 const pausa = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 const frame = () => new Promise<void>(r => requestAnimationFrame(() => r()));
@@ -47,6 +47,8 @@ export default function CanvasSinapsis({ ady, idx, estado, escena, llegadaRef, p
   const pendiente = useRef<Tarea | null>(null);
   const ultimaClave = useRef<string | null>(null);
   const ultimaVista = useRef<string | null>(null);
+  // La topología con la que se armó la última escena: si el Shell la vuelve a pedir (al volver del panel), cambia de identidad.
+  const ultimaAdy = useRef<Adyacencia | null>(null);
   const panelVisible = useRef(false);
   // Lo que el motor tiene en escena y el estado que se le mandó por última vez: se actualizan al
   // desencolar, porque la cola descarta intermedias y lo que importa es lo que el motor tiene.
@@ -132,19 +134,25 @@ export default function CanvasSinapsis({ ady, idx, estado, escena, llegadaRef, p
     const cvVista = claveVista(estado);
     // Lo sumado puede cambiar sin que cambie la URL.
     const clave = claveEstado(estado) + '|' + escena.sumados.join(',');
-    if (clave === ultimaClave.current) return; // cubre el doble effect de StrictMode
+    // Topología nueva con la misma URL (04.2-04, Decisión 2): lo editado en el panel. El motor en aditivo no recrea los objetos que
+    // ya están, así que un color o una forma nuevos solo se ven si la escena se rehace entera.
+    // ponytail: reemplazo (un fundido) cada vez que se cierra el panel, aunque no se haya guardado nada. Salida: comparar los
+    // vizParams de la escena con los de la topología nueva y hacer reemplazo solo si alguno cambió.
+    const refresco = ultimaAdy.current !== null && ultimaAdy.current !== ady;
+    if (clave === ultimaClave.current && !refresco) return; // cubre el doble effect de StrictMode
     const sub = escena.sub;
 
     const primera = ultimaClave.current === null;
-    const transicion: Transicion = primera ? 'reemplazo'
+    const transicion: Transicion = primera || refresco ? 'reemplazo'
       : cvVista === ultimaVista.current ? 'aditivo' // solo cambió el foco: nada entra ni sale
       : llegadaRef.current.t;
     ultimaClave.current = clave;
     ultimaVista.current = cvVista;
+    ultimaAdy.current = ady;
 
     // ponytail: la cola descarta intermedias (la URL ya quedó bien, es la fuente de verdad);
     // atrás con filtrado<->aditivo no restaura posiciones.
-    pendiente.current = { sub, enfocadoId: entrado ? null : enfocadoId, transicion, estado };
+    pendiente.current = { sub, enfocadoId: entrado ? null : enfocadoId, transicion, estado, refresco };
     enCurso.current = enCurso.current.then(async () => {
       const p = pendiente.current;
       pendiente.current = null;
@@ -152,7 +160,7 @@ export default function CanvasSinapsis({ ady, idx, estado, escena, llegadaRef, p
       // Solo cambió lo sumado (la URL es la misma que ya tiene el motor): no se mueve la cámara ni
       // se toca el panel, su contenido no cambia.
       const claveP = claveEstado(p.estado);
-      const soloSuma = claveP === ultimoEnviado.current;
+      const soloSuma = !p.refresco && claveP === ultimoEnviado.current;
       // ponytail: la intención de navegación elige la transición; el puente solo corrige el pedido
       // imposible. El motor en aditivo nunca quita: si algo de la escena ya no está, es filtrado.
       const nuevos = new Set(p.sub.nodos.map(n => n.id));

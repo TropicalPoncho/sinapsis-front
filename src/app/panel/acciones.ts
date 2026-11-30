@@ -6,7 +6,7 @@ import { headers } from 'next/headers'
 import { redirect, RedirectType } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { auth, usuarioId } from '../../lib/auth'
-import { pool } from '../../lib/db'
+import { pool, transaccion } from '../../lib/db'
 import { autorizar } from '../../lib/cuentas/autorizar'
 import { erroresNodo, SHAPES_VALIDAS } from '../../lib/red/validar'
 import { esquemaDe, esquemaDeFicha, horarioOk, thumbOk, validarDetalle } from '../../lib/red/detalle'
@@ -197,4 +197,39 @@ export async function guardarCrecimiento(_prev: Estado, formData: FormData): Pro
   }
   revalidatePath('/panel')
   return { ok: true }
+}
+
+// Borrado lógico (D-55, D-62, DATA-13): solo dueñx o admin (autorizar 'borrar' excluye a editorx). El nodo y todos sus vínculos
+// quedan con borrado_en en la misma transacción: la topología sigue siendo dos SELECT planos y no viaja ningún vínculo colgado.
+// ponytail: sin "restaurar" en la UI; restaurar es un UPDATE a mano del admin. Salida: un botón si el dueño lo pide.
+export async function borrarNodo(_prev: Estado, formData: FormData): Promise<Estado> {
+  const nodoId = texto(formData, 'nodoId')
+  const version = texto(formData, 'version')
+
+  const uid = await usuarioId()
+  if (!uid) return { error: 'Tu sesión venció, volvé a entrar' }
+  if (!ID.test(nodoId)) return { error: 'Nodo inválido' }
+  try {
+    if (!(await autorizar(pool, uid, nodoId, 'borrar'))) return { error: 'Solo quien es dueñx del nodo puede borrarlo' }
+    const borrado = await transaccion(async (c) => {
+      const { rowCount } = await c.query(
+        `UPDATE nodos SET borrado_en = now(), updated_by = $2, updated_at = now()
+          WHERE id = $1 AND borrado_en IS NULL AND updated_at::text IS NOT DISTINCT FROM NULLIF($3, '')`,
+        [nodoId, uid, version],
+      )
+      if (!rowCount) return false
+      await c.query(
+        `UPDATE vinculos SET borrado_en = now(), updated_by = $2, updated_at = now()
+          WHERE (origen = $1 OR destino = $1) AND borrado_en IS NULL`,
+        [nodoId, uid],
+      )
+      return true
+    })
+    if (!borrado) return { error: 'Otra persona cambió esto, recargá' }
+  } catch (e) {
+    console.error('borrarNodo', e)
+    return { error: 'No se pudo borrar' }
+  }
+  revalidatePath('/panel')
+  return alPanel(formData)
 }

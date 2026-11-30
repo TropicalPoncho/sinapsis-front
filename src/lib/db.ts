@@ -1,6 +1,26 @@
-// El Pool único que pedía el ponytail de api/nodo/[id]/route.ts. Lo usan Better Auth (auth.ts) y las Server Actions;
-// las dos rutas de lectura pasan a importarlo en 04.2-03, que es el plan que las toca.
+// El Pool único que pedía el ponytail de api/nodo/[id]/route.ts. Lo usan Better Auth (auth.ts), las Server Actions y las dos
+// rutas de lectura.
 import 'server-only'
 import { Pool } from 'pg'
+import type { PoolClient } from 'pg'
 
 export const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 4 })
+
+// La única forma de abrir una transacción en el panel (04.2-04; la reusan 04.2-05 y 04.2-07): todo o nada, y el cliente
+// vuelve al pool siempre. Un error hace ROLLBACK y se relanza: quien llama decide el mensaje.
+export async function transaccion<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
+  const c = await pool.connect()
+  // Si ni el ROLLBACK anda, la conexión está rota o a mitad de transacción: se descarta en vez de volver al pool.
+  let roto = false
+  try {
+    await c.query('BEGIN')
+    const r = await fn(c)
+    await c.query('COMMIT')
+    return r
+  } catch (e) {
+    await c.query('ROLLBACK').catch(() => { roto = true })
+    throw e
+  } finally {
+    c.release(roto)
+  }
+}
