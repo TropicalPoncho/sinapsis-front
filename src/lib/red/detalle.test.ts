@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { esquemaDe, validarDetalle } from './detalle.ts'
+import { esquemaDe, esquemaDeFicha, validarDetalle } from './detalle.ts'
 import type { BloqueDef } from './detalle.ts'
 
 const CUR: BloqueDef = { id: 'curaduria', nombre: 'Curaduría', tipo: 'texto' }
@@ -188,4 +188,18 @@ test('varios bloques de texto: salen en el orden del esquema con su nombre; sin 
   assert.deepEqual(tres.bloques.map((b) => [b.nombre, b.tipo === 'texto' && b.texto]), [['Sinopsis', 'a'], ['Justificación', 'b'], ['Antecedentes', 'c']])
   const dos = validarDetalle(ficha({ sinopsis: 'a', antecedentes: 'c' }), esquema)
   assert.deepEqual(dos.bloques.map((b) => b.id), ['sinopsis', 'antecedentes'])
+})
+
+// El panel arma el formulario con el mismo esquema efectivo que validarDetalle usa al guardar (04.2-04).
+test('esquemaDeFicha: sin bloques es el esquema por defecto; con bloques, el override sin los inválidos', () => {
+  assert.equal(esquemaDeFicha({}, TODOS), TODOS)
+  assert.equal(esquemaDeFicha({ contenido: { curaduria: 'x' } }, [CUR]).length, 1)
+  const descartes: string[] = []
+  const r = esquemaDeFicha({ bloques: [{ id: 'notas', nombre: 'Notas', tipo: 'texto' }, { id: 'MAL', nombre: 'x', tipo: 'texto' }] }, TODOS, descartes)
+  assert.deepEqual(r, [{ id: 'notas', nombre: 'Notas', tipo: 'texto' }])
+  assert.equal(descartes.length, 1)
+  assert.match(descartes[0], /MAL/)
+  const d2: string[] = []
+  assert.equal(esquemaDeFicha({ bloques: 'x' }, TODOS, d2), TODOS)
+  assert.deepEqual(d2, ['bloques: no es una lista'])
 })
