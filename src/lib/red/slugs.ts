@@ -12,7 +12,7 @@ export const slugDe = (label: string): string =>
 // ponytail: los reservados se validan solo acá, no con un CHECK; un import o un SQL a mano puede escribir uno.
 // Salida: un CHECK en una migración si alguna vez pasa. La base solo valida la forma.
 export const RESERVADOS = new Set(['panel', 'invitacion', 'api', 'entidad', 'obra', 'auth', 'admin'])
-// La misma regla que el CHECK `nodos_slug_forma` de la migración 005; slugs.test.ts los ata (con 005, en 04.2-03): si se separan, falla.
+// La misma regla que el CHECK `nodos_slug_forma` de la migración 005; slugs.test.ts los ata: si se separan, falla.
 export const FORMA_SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
 export function slugValido(s: string): string | null {
@@ -22,12 +22,14 @@ export function slugValido(s: string): string | null {
   return null
 }
 
-// ponytail: slug derivado del label (D-19); renombrar un nodo cambia su URL.
-// Salida: columna `slug` única en migración 002, poblada por el import con esta misma función.
-export function indexarSlugs(nodos: readonly NodoGrafo[]): IndiceSlugs {
+// El slug es la columna `nodos.slug` (005, D-59): renombrar el label ya no cambia la URL. Se registran primero los que
+// la traen; derivar del label (D-19) queda para lo que no la trae: la fixture, y el import, que la puebla con esto mismo.
+export function indexarSlugs(nodos: readonly Pick<NodoGrafo, 'id' | 'label' | 'slug'>[]): IndiceSlugs {
   const idPorSlug = new Map<string, string>()
   const slugPorId = new Map<string, string>()
+  for (const n of nodos) if (n.slug) { idPorSlug.set(n.slug, n.id); slugPorId.set(n.id, n.slug) }
   for (const n of [...nodos].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
+    if (n.slug) continue
     const base = slugDe(n.label)
     let slug = base
     for (let i = 2; idPorSlug.has(slug); i++) slug = `${base}-${i}`

@@ -5,21 +5,20 @@
 
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { Pool } from 'pg'
 import type { Subgrafo, NodoGrafo, VinculoGrafo } from '@/types/vista'
 import { horarioOk } from '../../../lib/red/detalle'
 import { validarCrecimiento } from '../../../lib/crecimiento/config'
+import { pool } from '../../../lib/db'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
-
-const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 4 })
 
 interface FilaNodo {
   id: string
   node_type: NodoGrafo['nodeType']
   subtipo: string
   label: string
+  slug: string
   descripcion_breve: string | null
   thumb: string | null
   viz_params: NodoGrafo['vizParams']
@@ -49,6 +48,7 @@ function aNodoGrafo(f: FilaNodo): NodoGrafo {
     nodeType: f.node_type,
     subtipo: f.subtipo,
     label: f.label,
+    slug: f.slug,
     ...(f.descripcion_breve !== null && { descripcionBreve: f.descripcion_breve }),
     ...(f.thumb !== null && { thumb: f.thumb }),
     vizParams: f.viz_params,
@@ -89,19 +89,23 @@ export async function GET() {
       // motor la necesita al armar la escena, sin pedir el detalle. Se valida acá (validarCrecimiento): una config rota se esconde.
       // ponytail: tres derivados de metadata en la topología; si viajan más, columna propia en una migración. `ficha` dice "hay
       // contenido", no "es válido": lo garantiza el import, que valida todo antes de escribir.
+      // Lo borrado desde el panel (borrado_en, D-62) no viaja. La auditoría (created_by, updated_by, updated_at) es privada: nunca se
+      // selecciona.
       pool.query<FilaNodo>(
-        `SELECT id, node_type, subtipo, label, descripcion_breve, thumb, viz_params,
+        `SELECT id, node_type, subtipo, label, slug, descripcion_breve, thumb, viz_params,
                 is_stub, fecha, disciplina, location_id, metadata #>> '{ficha,horario}' AS horario,
                 COALESCE(metadata #> '{ficha,contenido}' <> '{}'::jsonb, false) AS ficha,
                 metadata #> '{ficha,crecimiento}' AS crecimiento
-         FROM nodos`,
+         FROM nodos
+         WHERE borrado_en IS NULL`,
       ),
       // descripcion queda afuera: es prosa no filtrable (DATA-04), se pide al abrir el vínculo. `desde, hasta` (D-49) viajan: el
-      // período es contenido público, como el rol. OJO: esta consulta necesita db/migrations/002_vigencia_vinculos.sql; contra una
-      // base sin ella /api/topologia da 503. Migrar (Neon incluida) ANTES de desplegar.
+      // período es contenido público, como el rol. OJO: estas consultas necesitan las migraciones 002 (`desde, hasta`), 004
+      // (`borrado_en`) y 005 (`slug`); contra una base sin ellas /api/topologia da 503. Migrar (Neon incluida) ANTES de desplegar.
       pool.query<FilaVinculo>(
         `SELECT id, origen, destino, tipo_vinculo, rol, desde, hasta
-         FROM vinculos`,
+         FROM vinculos
+         WHERE borrado_en IS NULL`,
       ),
     ])
 

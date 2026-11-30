@@ -83,6 +83,9 @@ export interface NodoGrafo {
   // AGRUPACION: serie · area · podcast · ciclo · coleccion
   subtipo: string
   label: string
+  // Nickname único, la URL pública (columna `nodos.slug`, 005, D-59). La base lo manda siempre (NOT NULL); falta solo en la
+  // fixture, y ahí indexarSlugs lo deriva del label. Solo indexarSlugs lo lee: el resto pide la ruta a rutaDe.
+  slug?: string
   // Máximo 200 caracteres. El tope no es estilo: es lo que mantiene enviable
   // el dump de topología. Sin él, prosa larga en cientos de nodos lo lleva a varios MB.
   descripcionBreve?: string
