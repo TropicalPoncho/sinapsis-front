@@ -9,7 +9,7 @@ export type NodoEditable = {
 }
 
 export const CAMPO = 'rounded border border-white/20 bg-black/40 p-2 text-white'
-const ETIQUETA = 'flex flex-col gap-1 text-sm text-white/70'
+export const ETIQUETA ='flex flex-col gap-1 text-sm text-white/70'
 
 export default function FormNodo({ nodo, subtipos, shapes, puedeBorrar, deRed }: {
   nodo: NodoEditable; subtipos: { codigo: string; label: string }[]; shapes: string[]; puedeBorrar: boolean; deRed: boolean

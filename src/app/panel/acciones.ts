@@ -6,7 +6,7 @@ import { headers } from 'next/headers'
 import { redirect, RedirectType } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { auth, usuarioId } from '../../lib/auth'
-import { pool, transaccion } from '../../lib/db'
+import { choca, pool, transaccion } from '../../lib/db'
 import { autorizar, DUENX } from '../../lib/cuentas/autorizar'
 import { erroresNodo, SHAPES_VALIDAS, vizParamsDe } from '../../lib/red/validar'
 import { slugCandidato, slugValido } from '../../lib/red/slugs'
@@ -92,8 +92,6 @@ export async function guardarNodo(_prev: Estado, formData: FormData): Promise<Es
 }
 
 const TOMADO = 'Ese nickname ya está tomado'
-// Un choque con una constraint con nombre (pg devuelve el nombre en `constraint`): la base es la última red ante una carrera.
-const choca = (e: unknown, constraint: string) => (e as { constraint?: string } | null)?.constraint === constraint
 const libre = async (c: Pick<typeof pool, 'query'>, slug: string) =>
   !(await c.query('SELECT 1 FROM nodos WHERE slug = $1 UNION ALL SELECT 1 FROM slugs_anteriores WHERE slug = $1', [slug])).rowCount
 

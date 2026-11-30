@@ -14,9 +14,16 @@ import { cerrarSesion, entrarConGoogle } from './acciones'
 import Cerrar from './Cerrar'
 import FormNodo, { FormCrear, FormSlug } from './FormNodo'
 import type { Subtipo } from './FormNodo'
+import FormVinculo from './FormVinculo'
+import type { Vinculable } from './FormVinculo'
+import { borrarVinculo } from './vinculos'
 import { FormCrecimiento, FormFicha } from './FormFicha'
 
 export const dynamic = 'force-dynamic'
+
+// Un form RSC ignora lo que devuelve su acción (React la tipa como void): en el panel la respuesta es la lista revalidada. El
+// { ok | error } de las acciones de vinculos.ts sirve a quien las llama directo.
+const enForm = (accion: () => Promise<unknown>) => accion as () => Promise<void>
 
 type Props = { searchParams: Promise<{ nodo?: string; error?: string; desde?: string }> }
 
@@ -118,6 +125,17 @@ async function Editor({ uid, nodoId, esAdmin, deRed }: { uid: string; nodoId: st
   const { rows: subtipos } = await pool.query<{ codigo: string; label: string }>(
     'SELECT codigo, label FROM subtipos WHERE node_type = $1 ORDER BY label', [n.node_type],
   )
+  // Los vínculos vivos del nodo en los dos sentidos, con la contraparte viva (borrarNodo borra los suyos en la misma transacción).
+  const [{ rows: vinculos }, { rows: vinculables }] = await Promise.all([
+    pool.query<{ id: string; tipo_vinculo: string; rol: string | null; desde: string | null; hasta: string | null; sale: boolean; otro: string }>(
+      `SELECT v.id, v.tipo_vinculo, v.rol, v.desde, v.hasta, v.origen = $1 AS sale, o.label AS otro
+         FROM vinculos v JOIN nodos o ON o.id = CASE WHEN v.origen = $1 THEN v.destino ELSE v.origen END
+        WHERE (v.origen = $1 OR v.destino = $1) AND v.borrado_en IS NULL AND o.borrado_en IS NULL
+        ORDER BY v.tipo_vinculo, o.label`,
+      [n.id],
+    ),
+    pool.query<Vinculable>('SELECT slug, label, node_type FROM nodos WHERE borrado_en IS NULL AND id <> $1 ORDER BY label', [n.id]),
+  ])
   const version = n.version ?? ''
   const puedeBorrar = await autorizar(pool, uid, n.id, 'borrar')
   const ficha = n.ficha ?? {}
@@ -145,6 +163,23 @@ async function Editor({ uid, nodoId, esAdmin, deRed }: { uid: string; nodoId: st
         <FormCrecimiento nodo={{ id: n.id, version }} config={crecimiento}
           raices={crecimiento.raices.map((r) => raices.find((x) => x.id === r.id)?.label ?? r.id)} />
       )}
+      <section aria-labelledby="vinculos" className="flex flex-col gap-3">
+        <h2 id="vinculos" className="text-lg">Vínculos</h2>
+        {vinculos.length === 0 ? <p className="text-sm text-white/70">Todavía no tiene vínculos.</p> : (
+          <ul className="flex flex-col gap-2 text-sm">
+            {vinculos.map((v) => (
+              <li key={v.id} className="flex items-center justify-between gap-3">
+                <span>
+                  {v.sale ? `${n.label} → ${v.otro}` : `${v.otro} → ${n.label}`} · {v.tipo_vinculo}{v.rol && ` (${v.rol})`}
+                  {(v.desde || v.hasta) && ` · ${v.desde ?? '…'}–${v.hasta ?? 'hoy'}`}
+                </span>
+                <form action={enForm(borrarVinculo.bind(null, v.id))}><button type="submit" className="underline">Borrar</button></form>
+              </li>
+            ))}
+          </ul>
+        )}
+        <FormVinculo nodoId={n.id} opciones={vinculables} />
+      </section>
     </div>
   )
 }
