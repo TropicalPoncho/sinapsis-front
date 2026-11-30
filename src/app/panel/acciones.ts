@@ -9,7 +9,10 @@ import { auth, usuarioId } from '../../lib/auth'
 import { pool } from '../../lib/db'
 import { autorizar } from '../../lib/cuentas/autorizar'
 import { erroresNodo, SHAPES_VALIDAS } from '../../lib/red/validar'
-import { thumbOk } from '../../lib/red/detalle'
+import { esquemaDe, esquemaDeFicha, horarioOk, thumbOk, validarDetalle } from '../../lib/red/detalle'
+import type { BloqueDef } from '../../lib/red/detalle'
+import bloquesJson from '../../lib/red/bloques.json'
+import { validarCrecimiento } from '../../lib/crecimiento/config'
 
 // `campos` devuelve lo tipeado: React 19 resetea el form al terminar la acción y, con un error, se vuelve a mostrar.
 export type Estado = { ok?: true; error?: string; campos?: Record<string, string> } | null
@@ -83,6 +86,115 @@ export async function guardarNodo(_prev: Estado, formData: FormData): Promise<Es
     return { error: 'No se pudo guardar', campos }
   }
   // El RSC se vuelve a renderizar con el valor y la versión nuevos: el segundo guardado no choca consigo mismo.
+  revalidatePath('/panel')
+  return { ok: true }
+}
+
+// Lo tipeado en un form, para devolverlo con el error (sin los campos internos de React).
+const tipeado = (fd: FormData) =>
+  Object.fromEntries([...fd].filter((e): e is [string, string] => typeof e[1] === 'string' && !e[0].startsWith('$')))
+
+// Ficha por bloques (D-58): el mismo borde que el import (validarDetalle + horarioOk), sin descartes. Los nombres de campo los arma
+// FormFicha: `b:<id>` (texto, video), `b:<id>:<i>:thumb|alt` (galería), `b:<id>:<i>:etiqueta|url` (enlaces), `entradas:*`, `horario`.
+export async function guardarFicha(_prev: Estado, formData: FormData): Promise<Estado> {
+  const nodoId = texto(formData, 'nodoId')
+  const version = texto(formData, 'version')
+  const campos = tipeado(formData)
+  const v = (k: string) => (campos[k] ?? '').trim()
+
+  const uid = await usuarioId()
+  if (!uid) return { error: 'Tu sesión venció, volvé a entrar', campos }
+  if (!ID.test(nodoId)) return { error: 'Nodo inválido', campos }
+  try {
+    if (!(await autorizar(pool, uid, nodoId, 'editar'))) return { error: 'No tenés permiso sobre este nodo', campos }
+    const { rows } = await pool.query<{ node_type: string; subtipo: string; ficha: Record<string, unknown> | null }>(
+      `SELECT node_type, subtipo, metadata->'ficha' AS ficha FROM nodos WHERE id = $1 AND borrado_en IS NULL`, [nodoId],
+    )
+    const n = rows[0]
+    if (!n) return { error: 'Ese nodo ya no existe', campos }
+    // Un área es una neurona navegable, no contenido (misma regla que el import de fichas.json).
+    if (n.node_type === 'AGRUPACION') return { error: 'Un área no tiene ficha', campos }
+    const ficha = n.ficha ?? {}
+    const descartes: string[] = []
+    const porDefecto = esquemaDe(bloquesJson as Record<string, BloqueDef[]>, n.node_type, n.subtipo)
+
+    // Solo las claves no vacías: un bloque sin contenido no se guarda.
+    const contenido: Record<string, unknown> = {}
+    for (const def of esquemaDeFicha(ficha, porDefecto, descartes)) {
+      const k = `b:${def.id}`
+      if (def.tipo === 'texto' || def.tipo === 'video') { if (v(k)) contenido[def.id] = v(k); continue }
+      const [a, b, max] = def.tipo === 'galeria' ? ['thumb', 'alt', 12] as const : ['etiqueta', 'url', 10] as const
+      const filas = []
+      for (let i = 0; i < max; i++) {
+        const x = v(`${k}:${i}:${a}`), y = v(`${k}:${i}:${b}`)
+        if (x || y) filas.push(def.tipo === 'galeria' ? { thumb: x, ...(y && { alt: y }) } : { etiqueta: x, url: y })
+      }
+      if (filas.length) contenido[def.id] = filas
+    }
+    const entradas = Object.fromEntries(['texto', 'url', 'etiqueta'].flatMap((k) => (v(`entradas:${k}`) ? [[k, v(`entradas:${k}`)]] : [])))
+    const nuevo = {
+      contenido,
+      ...(n.node_type === 'EVENTO' && Object.keys(entradas).length > 0 && { entradas }),
+      ...(n.node_type === 'EVENTO' && v('horario') && { horario: v('horario') }),
+    }
+    validarDetalle({ ficha: { ...(ficha.bloques !== undefined && { bloques: ficha.bloques }), ...nuevo } }, porDefecto, descartes)
+    if (nuevo.horario !== undefined && !horarioOk(nuevo.horario)) descartes.push('horario: debe ser un texto de 1 a 40 sin HTML')
+    if (descartes.length) return { error: descartes.join(' · '), campos }
+
+    // Se restan solo contenido, entradas y horario y se suman los nuevos: crecimiento (D-52), el override de bloques y el
+    // metadata legado nunca entran a este UPDATE (prohibición DATA-13 de 04.2-04).
+    const { rowCount } = await pool.query(
+      `UPDATE nodos SET metadata = jsonb_set(metadata, '{ficha}',
+              (COALESCE(metadata->'ficha', '{}'::jsonb) - 'contenido' - 'entradas' - 'horario') || $2::jsonb, true),
+              updated_by = $3, updated_at = now()
+        WHERE id = $1 AND borrado_en IS NULL AND updated_at::text IS NOT DISTINCT FROM NULLIF($4, '')`,
+      [nodoId, JSON.stringify(nuevo), uid, version],
+    )
+    if (!rowCount) return { error: 'Otra persona cambió esto, recargá', campos }
+  } catch (e) {
+    console.error('guardarFicha', e)
+    return { error: 'No se pudo guardar', campos }
+  }
+  revalidatePath('/panel')
+  return { ok: true }
+}
+
+const entero = (s: string) => (/^\d{1,10}$/.test(s) ? Number(s) : NaN)
+
+// Configuración del crecimiento (D-52, D-58): solo el admin, nunca alcanza ser dueñx (Decisión 3 de 04.2-04). Las raíces vienen de la
+// base: sumar participantes se decide en otra fase. El algoritmo solo puede ser uno de ALGORITMOS (lo exige validarCrecimiento).
+export async function guardarCrecimiento(_prev: Estado, formData: FormData): Promise<Estado> {
+  const nodoId = texto(formData, 'nodoId')
+  const version = texto(formData, 'version')
+  const campos = tipeado(formData)
+
+  const uid = await usuarioId()
+  if (!uid) return { error: 'Tu sesión venció, volvé a entrar', campos }
+  if (!ID.test(nodoId)) return { error: 'Nodo inválido', campos }
+  try {
+    const { rows: u } = await pool.query<{ es_admin: boolean }>('SELECT es_admin FROM "user" WHERE id = $1', [uid])
+    if (!u[0]?.es_admin) return { error: 'Solo el admin cambia el crecimiento', campos }
+    const { rows } = await pool.query<{ c: { raices?: unknown } | null }>(
+      `SELECT metadata #> '{ficha,crecimiento}' AS c FROM nodos WHERE id = $1 AND borrado_en IS NULL`, [nodoId],
+    )
+    if (!rows[0]?.c) return { error: 'Este nodo no tiene crecimiento', campos }
+    const descartes: string[] = []
+    const config = validarCrecimiento({
+      semilla: entero(campos.semilla ?? ''), algoritmo: campos.algoritmo, inicio: campos.inicio?.trim(), fin: campos.fin?.trim(),
+      n: entero(campos.n ?? ''), raices: rows[0].c.raices,
+    }, descartes)
+    if (!config) return { error: descartes.join(' · '), campos }
+    const { rowCount } = await pool.query(
+      `UPDATE nodos SET metadata = jsonb_set(metadata, '{ficha,crecimiento}', $2::jsonb), updated_by = $3, updated_at = now()
+        WHERE id = $1 AND borrado_en IS NULL AND metadata #> '{ficha,crecimiento}' IS NOT NULL
+          AND updated_at::text IS NOT DISTINCT FROM NULLIF($4, '')`,
+      [nodoId, JSON.stringify(config), uid, version],
+    )
+    if (!rowCount) return { error: 'Otra persona cambió esto, recargá', campos }
+  } catch (e) {
+    console.error('guardarCrecimiento', e)
+    return { error: 'No se pudo guardar', campos }
+  }
   revalidatePath('/panel')
   return { ok: true }
 }

@@ -6,9 +6,14 @@ import { usuarioId } from '../../lib/auth'
 import { pool } from '../../lib/db'
 import { autorizar, DUENX } from '../../lib/cuentas/autorizar'
 import { SHAPES_VALIDAS } from '../../lib/red/validar'
+import { esquemaDe, esquemaDeFicha } from '../../lib/red/detalle'
+import type { BloqueDef } from '../../lib/red/detalle'
+import bloquesJson from '../../lib/red/bloques.json'
+import { validarCrecimiento } from '../../lib/crecimiento/config'
 import { cerrarSesion, entrarConGoogle } from './acciones'
 import Cerrar from './Cerrar'
 import FormNodo from './FormNodo'
+import { FormCrecimiento, FormFicha } from './FormFicha'
 
 export const dynamic = 'force-dynamic'
 
@@ -81,7 +86,7 @@ async function ConSesion({ uid, nodo, deRed }: { uid: string; nodo?: string; deR
           <nav aria-label="Nodos sin dueñx" className="mt-2">{lista(curados)}</nav>
         </details>
       )}
-      {nodo && <Editor uid={uid} nodoId={nodo} />}
+      {nodo && <Editor uid={uid} nodoId={nodo} esAdmin={!!u[0]?.es_admin} />}
       <form action={cerrarSesion}>
         {deRed && <input type="hidden" name="desde" value="red" />}
         <button type="submit" className="underline">Cerrar sesión</button>
@@ -90,14 +95,15 @@ async function ConSesion({ uid, nodo, deRed }: { uid: string; nodo?: string; deR
   )
 }
 
-async function Editor({ uid, nodoId }: { uid: string; nodoId: string }) {
+async function Editor({ uid, nodoId, esAdmin }: { uid: string; nodoId: string; esAdmin: boolean }) {
   if (!/^[\w-]{1,64}$/.test(nodoId) || !(await autorizar(pool, uid, nodoId, 'editar'))) return <p role="alert">No tenés permiso sobre este nodo</p>
   const { rows } = await pool.query<{
     id: string; node_type: string; label: string; descripcion_breve: string | null; subtipo: string; fecha: string | null
     disciplina: string | null; thumb: string | null; color: string | null; shape: string | null; version: string | null
+    ficha: Record<string, unknown> | null
   }>(
     `SELECT id, node_type, label, descripcion_breve, subtipo, to_char(fecha, 'YYYY-MM-DD') AS fecha, disciplina, thumb,
-            viz_params->>'color' AS color, viz_params->>'shape' AS shape, updated_at::text AS version
+            viz_params->>'color' AS color, viz_params->>'shape' AS shape, updated_at::text AS version, metadata->'ficha' AS ficha
        FROM nodos WHERE id = $1 AND borrado_en IS NULL`,
     [nodoId],
   )
@@ -106,11 +112,31 @@ async function Editor({ uid, nodoId }: { uid: string; nodoId: string }) {
   const { rows: subtipos } = await pool.query<{ codigo: string; label: string }>(
     'SELECT codigo, label FROM subtipos WHERE node_type = $1 ORDER BY label', [n.node_type],
   )
+  const version = n.version ?? ''
+  const ficha = n.ficha ?? {}
+  const obj = (x: unknown) => (typeof x === 'object' && x !== null && !Array.isArray(x) ? x as Record<string, unknown> : {})
+  // D-52: el formulario del crecimiento solo para el admin y solo si el nodo ya tiene uno válido; las raíces se muestran por nombre.
+  const crecimiento = esAdmin ? validarCrecimiento(ficha.crecimiento) : null
+  const raices = crecimiento
+    ? (await pool.query<{ id: string; label: string }>('SELECT id, label FROM nodos WHERE id = ANY($1)', [crecimiento.raices.map((r) => r.id)])).rows
+    : []
   return (
-    <FormNodo key={n.id} subtipos={subtipos} shapes={[...SHAPES_VALIDAS]} nodo={{
-      id: n.id, version: n.version ?? '', nodeType: n.node_type, label: n.label, descripcion: n.descripcion_breve ?? '',
-      subtipo: n.subtipo, fecha: n.fecha ?? '', disciplina: n.disciplina ?? '', thumb: n.thumb ?? '',
-      color: n.color ?? '#ffffff', shape: n.shape ?? '',
-    }} />
+    <div key={n.id} className="flex flex-col gap-8">
+      <FormNodo subtipos={subtipos} shapes={[...SHAPES_VALIDAS]} nodo={{
+        id: n.id, version, nodeType: n.node_type, label: n.label, descripcion: n.descripcion_breve ?? '',
+        subtipo: n.subtipo, fecha: n.fecha ?? '', disciplina: n.disciplina ?? '', thumb: n.thumb ?? '',
+        color: n.color ?? '#ffffff', shape: n.shape ?? '',
+      }} />
+      {/* Un área es una neurona navegable, no contenido: no tiene ficha (misma regla que el import). */}
+      {n.node_type !== 'AGRUPACION' && (
+        <FormFicha nodo={{ id: n.id, version, nodeType: n.node_type }}
+          esquema={esquemaDeFicha(ficha, esquemaDe(bloquesJson as Record<string, BloqueDef[]>, n.node_type, n.subtipo))}
+          contenido={obj(ficha.contenido)} entradas={obj(ficha.entradas)} horario={ficha.horario} />
+      )}
+      {crecimiento && (
+        <FormCrecimiento nodo={{ id: n.id, version }} config={crecimiento}
+          raices={crecimiento.raices.map((r) => raices.find((x) => x.id === r.id)?.label ?? r.id)} />
+      )}
+    </div>
   )
 }

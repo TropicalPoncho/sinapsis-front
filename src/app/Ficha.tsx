@@ -10,7 +10,9 @@ import { HEX } from './Menus.tsx'
 // y no se reescribe ninguna fila (thumb es clave relativa por invariante).
 export const BASE_ASSETS = '/'
 
-const cache = new Map<string, DetalleNodo>()
+// Por objeto de nodo, no por id: al volver del panel el Shell pide la topología de nuevo (nodos nuevos), así una ficha editada
+// se vuelve a pedir sin recargar la página (04.2-04). Mientras la topología es la misma, se pide una sola vez por nodo.
+const cache = new WeakMap<NodoGrafo, DetalleNodo>()
 
 // D-50 (261117-nav1): la ficha ya no es una capa. Es el CONTENIDO de la expansión inline: Overlay lo monta debajo de los botones del
 // panel (título, tipo/fecha, bajada y botones se quedan donde están) y el panel scrollea por dentro. Estado de UI, no Vista (D-34).
@@ -23,18 +25,18 @@ export function Ficha({ nodo, secciones, futuro, nodos, hrefDe, onMiembro }: {
   hrefDe: (id: string) => string
   onMiembro: (seccionId: string, id: string) => void
 }) {
-  const [det, setDet] = useState<DetalleNodo | null>(cache.get(nodo.id) ?? null)
+  const [det, setDet] = useState<DetalleNodo | null>(cache.get(nodo) ?? null)
   const bloques = det?.bloques ?? []
 
   useEffect(() => {
-    if (cache.has(nodo.id)) return
+    if (cache.has(nodo)) return
     const ac = new AbortController()
     fetch(`/api/nodo/${nodo.id}`, { signal: ac.signal })
       .then((r) => (r.ok ? (r.json() as Promise<DetalleNodo>) : { bloques: [] }))
-      .then((d) => { cache.set(nodo.id, d); setDet(d) })
+      .then((d) => { cache.set(nodo, d); setDet(d) })
       .catch(() => { /* abort o error: se muestran solo los créditos */ })
     return () => ac.abort()
-  }, [nodo.id])
+  }, [nodo])
 
   const alClick = (e: React.MouseEvent, seccionId: string, id: string) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return

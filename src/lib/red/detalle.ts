@@ -46,6 +46,26 @@ export function esquemaDe(config: Record<string, BloqueDef[]>, nodeType: string,
   return config[`${nodeType}:${subtipo}`] ?? config[nodeType] ?? []
 }
 
+const nombreOk = (v: unknown, max: number): v is string => typeof v === 'string' && v.length >= 1 && v.length <= max && !HTML.test(v)
+
+// Esquema efectivo de una ficha: el override del nodo (`ficha.bloques`, válido, hasta 12, sin ids repetidos) o el del tipo.
+// Lo usan validarDetalle y el panel, que arma el formulario con los mismos bloques que después valida (04.2-04).
+export function esquemaDeFicha(ficha: Record<string, unknown>, porDefecto: BloqueDef[], descartes?: string[]): BloqueDef[] {
+  if (ficha.bloques === undefined) return porDefecto
+  if (!Array.isArray(ficha.bloques)) { descartes?.push('bloques: no es una lista'); return porDefecto }
+  const esquema: BloqueDef[] = []
+  for (const b of ficha.bloques) {
+    const id = esObj(b) ? b.id : undefined
+    const nom = esObj(b) && nombreOk(b.nombre, 40) ? b.nombre : undefined
+    if (esObj(b) && !nom) descartes?.push(`bloques[${String(id)}].nombre: debe ser un texto de 1 a 40 sin HTML`)
+    if (!esObj(b) || typeof id !== 'string' || !ID_BLOQUE.test(id) || !nom || !TIPOS.has(b.tipo as string)) { descartes?.push(`bloques: definición inválida (${JSON.stringify(id)})`); continue }
+    if (esquema.some((e) => e.id === id)) { descartes?.push(`bloques[${id}]: id repetido`); continue }
+    if (esquema.length >= 12) { descartes?.push(`bloques[${id}]: más de 12 bloques`); continue }
+    esquema.push({ id, nombre: nom, tipo: b.tipo as TipoBloque })
+  }
+  return esquema
+}
+
 export function validarDetalle(metadata: unknown, porDefecto: BloqueDef[], descartes?: string[]): DetalleNodo {
   const out: DetalleNodo = { bloques: [] }
   const ficha = esObj(metadata) && esObj(metadata.ficha) ? metadata.ficha : null
@@ -62,23 +82,10 @@ export function validarDetalle(metadata: unknown, porDefecto: BloqueDef[], desca
     if (v.length > max) d(`${donde}: texto de más de ${max} caracteres, cortado`)
     return v.slice(0, max)
   }
-  const nombreOk = (v: unknown, max: number): v is string => typeof v === 'string' && v.length >= 1 && v.length <= max && !HTML.test(v)
   const nombre = (v: unknown, max: number, donde: string): string | undefined =>
     nombreOk(v, max) ? v : (d(`${donde}: debe ser un texto de 1 a ${max} sin HTML`), undefined)
 
-  // esquema efectivo: el override del nodo (válido, hasta 12, sin ids repetidos) o el del tipo
-  let esquema = porDefecto
-  if (Array.isArray(ficha.bloques)) {
-    esquema = []
-    for (const b of ficha.bloques) {
-      const id = esObj(b) ? b.id : undefined
-      const nom = esObj(b) ? nombre(b.nombre, 40, `bloques[${String(id)}].nombre`) : undefined
-      if (!esObj(b) || typeof id !== 'string' || !ID_BLOQUE.test(id) || !nom || !TIPOS.has(b.tipo as string)) { d(`bloques: definición inválida (${JSON.stringify(id)})`); continue }
-      if (esquema.some((e) => e.id === id)) { d(`bloques[${id}]: id repetido`); continue }
-      if (esquema.length >= 12) { d(`bloques[${id}]: más de 12 bloques`); continue }
-      esquema.push({ id, nombre: nom, tipo: b.tipo as TipoBloque })
-    }
-  } else if (ficha.bloques !== undefined) d('bloques: no es una lista')
+  const esquema = esquemaDeFicha(ficha, porDefecto, descartes)
 
   const contenido = esObj(ficha.contenido) ? ficha.contenido : {}
   if (ficha.contenido !== undefined && !esObj(ficha.contenido)) d('contenido: no es un objeto')
