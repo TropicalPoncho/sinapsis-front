@@ -21,7 +21,7 @@ const TIPOS = new Set<string>(['texto', 'galeria', 'video', 'enlaces'])
 const THUMB = /^[a-z0-9_\-/]+\.(png|jpe?g|webp|gif)$/
 const ID_BLOQUE = /^[a-z0-9-]{1,32}$/
 // El texto se renderiza siempre como texto (React escapa); esto ataja el HTML pegado del sitio viejo.
-const HTML = /<\/?[a-z!][^>]*>/i
+export const HTML = /<\/?[a-z!][^>]*>/i
 const esObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 
 export function thumbOk(t: unknown): t is string {
