@@ -28,7 +28,8 @@ async function enviarLink(email: string, url: string) {
   const clave = process.env.RESEND_API_KEY
   if (!clave) {
     // ponytail: sin clave y fuera de producción, el link va a la consola del servidor para probar el cierre por invitación sin
-    // credenciales (Decisión 4 de 04.2-07). Es el único lugar donde un link de entrada se loguea.
+    // credenciales (Decisión 4 de 04.2-07). Es el único lugar donde un link de entrada se loguea. Techo: quien lea la consola del
+    // servidor de desarrollo entra como cualquiera. Salida: borrar esta rama cuando haya una clave de prueba de Resend en desarrollo.
     if (process.env.NODE_ENV !== 'production') console.log('[magic link]', email, url)
     else console.error('sendMagicLink: falta RESEND_API_KEY')
     return
