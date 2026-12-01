@@ -1,4 +1,4 @@
-// Segunda pasada de la migración: CSV curado + dump de Mongo -> Postgres.
+// Segunda pasada de la migración: CSV curado + dump de Mongo -> Postgres, sin destruir nada (D-58 enmendada, DATA-14).
 // Falla todo junto antes de tocar la base si algo no valida (D-09).
 import fs from 'node:fs'
 import path from 'node:path'
@@ -11,8 +11,8 @@ import type { BloqueDef } from '../../src/lib/red/detalle.ts'
 import { erroresNodo, erroresVinculo, vizParamsDe } from '../../src/lib/red/validar.ts'
 // leerCsv da Record<string, string>: las columnas las garantiza el header del CSV, como antes de la extracción.
 import type { FilaNodo, FilaVinculo } from '../../src/lib/red/validar.ts'
-// D-59: la misma derivación que pobló 005, así una base cargada desde CSV queda igual que la migrada.
-import { indexarSlugs } from '../../src/lib/red/slugs.ts'
+// D-59: el nickname de un nodo nuevo sale como en crearNodo (panel): derivado del label, válido, no reservado y libre.
+import { slugCandidato, slugValido } from '../../src/lib/red/slugs.ts'
 
 // La metadata sale de las dos fuentes, normalizada en dumps.ts — el mismo módulo que usa
 // el export, para que ambas pasadas vean exactamente lo mismo.
@@ -94,8 +94,6 @@ function metadataDe(id: string): Record<string, unknown> {
   return { ...metadataDeFuentes.get(id), ...(id in fichas && { ficha }) }
 }
 
-const { slugPorId } = indexarSlugs(nodosACargar.map((f) => ({ id: f.id, label: f.label })))
-
 const nodosParaInsertar = nodosACargar.map((f) => {
   let thumb: string | null = f.thumb || null
   if (thumb?.startsWith('REVISAR:')) {
@@ -111,7 +109,6 @@ const nodosParaInsertar = nodosACargar.map((f) => {
     node_type: f.node_type,
     subtipo: f.subtipo.trim(),
     label: f.label,
-    slug: slugPorId.get(f.id)!,
     descripcion_breve: f.descripcion_breve || null,
     disciplina: f.disciplina || null,
     thumb,
@@ -130,7 +127,6 @@ const vinculosParaInsertar = vinculosACargar.map((f) => ({
   rol: f.rol || null,
   desde: f.desde?.trim() || null,
   hasta: f.hasta?.trim() || null,
-  descripcion: null as string | null,
 }))
 
 // --- Escritura ---
@@ -144,33 +140,92 @@ const { Client } = pg
 const client = new Client({ connectionString: databaseUrl })
 await client.connect()
 
+// Inserta la fila o, si el id ya existe y nadie la tocó desde la web, actualiza las columnas que trae el CSV (`propias`; el slug
+// nunca) y solo si alguna cambió, así reimportar lo mismo no escribe nada. updated_at se mueve con el cambio: un formulario del
+// panel abierto sobre esa fila ve el conflicto (D-62) en vez de pisarlo. Devuelve si escribió.
+async function upsert(tabla: 'nodos' | 'vinculos', fila: Record<string, unknown>, propias: string[]): Promise<boolean> {
+  const cols = Object.keys(fila)
+  const nuevo = propias.map((c) => `EXCLUDED.${c}`).join(', ')
+  const { rowCount } = await client.query(
+    `INSERT INTO ${tabla} AS t (${cols.join(', ')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')})
+     ON CONFLICT (id) DO UPDATE SET (${propias.join(', ')}, updated_at) = (${nuevo}, now())
+     WHERE t.updated_by IS NULL AND t.borrado_en IS NULL AND (${propias.map((c) => `t.${c}`).join(', ')}) IS DISTINCT FROM (${nuevo})`,
+    Object.values(fila),
+  )
+  return rowCount === 1
+}
+
+type Cuenta = { nuevos: number; actualizados: number; sinCambios: number }
+const cuentaNodos: Cuenta = { nuevos: 0, actualizados: 0, sinCambios: 0 }
+const cuentaVinculos: Cuenta = { nuevos: 0, actualizados: 0, sinCambios: 0 }
+const contar = (c: Cuenta, existia: boolean, escribio: boolean) => {
+  if (!escribio) c.sinCambios++
+  else if (existia) c.actualizados++
+  else c.nuevos++
+}
+const salteados: string[] = []
+
 try {
   await client.query('BEGIN')
-  // ponytail: reemplazo total de la base. Sirve mientras la planilla y fichas.json sean la única fuente; con edición en vivo (M2)
-  // reimportar borraría lo cargado por lxs creadxrs, y el CASCADE vacía también permisos y slugs_anteriores. Correrlo con un
-  // .env.local que apunte a Neon reemplaza producción entera (D-43). El guard de D-58 (solo localhost, y nada cargado desde la
-  // web) llega en 04.2-06; hasta entonces, solo contra una base descartable.
-  await client.query('TRUNCATE vinculos, nodos RESTART IDENTITY CASCADE')
+  // ponytail: dos fuentes, la planilla y la web, y la web gana por fila entera (D-58 enmendada): lo editado desde el panel
+  // (updated_by) o borrado (borrado_en) no se pisa ni se revive; se saltea y se lista. Nunca borra (sacar una fila del CSV no la
+  // saca de la base: se borra desde el panel) y no toca cuentas, permisos, invitaciones, solicitudes, reclamos ni slugs_anteriores.
+  // Techo: un cambio del CSV a una fila ya editada en la web no entra; se hace desde el panel. Salida: merge por campo si hace falta.
+  const con005 = await client.query(
+    `SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'nodos' AND column_name = 'slug'`,
+  )
+  if (!con005.rowCount) throw new Error('la base no tiene la migración 005 (nodos.slug); corré db/migrate.mjs contra esta base antes de importar')
+
+  // FOR UPDATE: una edición web simultánea espera al COMMIT, así la lista de salteados es exacta.
+  const nodosEnBase = new Map((await client.query<{ id: string; slug: string; editado: boolean; borrado: boolean }>(
+    'SELECT id, slug, updated_by IS NOT NULL AS editado, borrado_en IS NOT NULL AS borrado FROM nodos FOR UPDATE',
+  )).rows.map((r) => [r.id, r]))
+  type Clave = { origen: string; destino: string; tipo_vinculo: string; rol: string | null }
+  const vinculosEnBase = new Map((await client.query<Clave & { id: string; editado: boolean; borrado: boolean }>(
+    `SELECT id, origen, destino, tipo_vinculo, rol, updated_by IS NOT NULL AS editado, borrado_en IS NOT NULL AS borrado
+       FROM vinculos FOR UPDATE`,
+  )).rows.map((r) => [r.id, r]))
+  // vinculos_sin_duplicado (001) es sobre (origen, destino, tipo_vinculo, rol): el mismo vínculo creado desde la web con otro id gana.
+  const clave = (v: Clave) => JSON.stringify([v.origen, v.destino, v.tipo_vinculo, v.rol])
+  const idPorClave = new Map([...vinculosEnBase.values()].map((v) => [clave(v), v.id]))
+
+  // Un nodo nuevo recibe nickname (D-59) en orden de id, como indexarSlugs, saltando reservados y lo ocupado en nodos y
+  // slugs_anteriores; uno existente conserva el suyo aunque el CSV le cambie el label.
+  const tomados = new Set((await client.query<{ slug: string }>('SELECT slug FROM nodos UNION ALL SELECT slug FROM slugs_anteriores')).rows.map((r) => r.slug))
+  const slugNuevo = new Map<string, string>()
+  for (const n of nodosParaInsertar.filter((n) => !nodosEnBase.has(n.id)).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
+    let i = 1
+    let slug = slugCandidato(n.label, i)
+    while (slugValido(slug) || tomados.has(slug)) slug = slugCandidato(n.label, ++i)
+    tomados.add(slug)
+    slugNuevo.set(n.id, slug)
+  }
 
   for (const n of nodosParaInsertar) {
-    await client.query(
-      `INSERT INTO nodos
-        (id, node_type, subtipo, label, slug, descripcion_breve, thumb, viz_params, is_stub, fecha, disciplina, metadata)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-      [
-        n.id, n.node_type, n.subtipo, n.label, n.slug, n.descripcion_breve, n.thumb,
-        JSON.stringify(n.viz_params), n.is_stub, n.fecha, n.disciplina,
-        JSON.stringify(n.metadata),
-      ]
-    )
+    const previo = nodosEnBase.get(n.id)
+    if (previo?.borrado || previo?.editado) {
+      salteados.push(`nodo ${previo.borrado ? 'borrado' : 'editado'} desde la web: ${n.label} (${n.id})`)
+      continue
+    }
+    const fila = { ...n, slug: previo?.slug ?? slugNuevo.get(n.id)!, viz_params: JSON.stringify(n.viz_params), metadata: JSON.stringify(n.metadata) }
+    const propias = Object.keys(fila).filter((c) => c !== 'id' && c !== 'slug')
+    contar(cuentaNodos, !!previo, await upsert('nodos', fila, propias))
   }
 
   for (const v of vinculosParaInsertar) {
-    await client.query(
-      `INSERT INTO vinculos (id, origen, destino, tipo_vinculo, rol, desde, hasta, descripcion)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [v.id, v.origen, v.destino, v.tipo_vinculo, v.rol, v.desde, v.hasta, v.descripcion]
-    )
+    const previo = vinculosEnBase.get(v.id)
+    const extremoBorrado = [v.origen, v.destino].find((id) => nodosEnBase.get(id)?.borrado)
+    const otro = idPorClave.get(clave(v))
+    const porque = previo?.borrado ? 'borrado desde la web'
+      : previo?.editado ? 'editado desde la web'
+      : extremoBorrado ? `su extremo ${extremoBorrado} fue borrado desde la web`
+      : otro && otro !== v.id ? `ya existe con otro id (${otro})`
+      : null
+    if (porque) {
+      salteados.push(`vínculo ${porque}: ${v.id} (${v.origen} -> ${v.destino}, ${v.tipo_vinculo})`)
+      continue
+    }
+    contar(cuentaVinculos, !!previo, await upsert('vinculos', v, Object.keys(v).filter((c) => c !== 'id')))
   }
 
   await client.query('COMMIT')
@@ -184,7 +239,11 @@ try {
 
 const nodosDescartados = filasNodos.length - nodosACargar.length
 const vinculosDescartados = filasVinculos.length - vinculosParaInsertar.length
+const total = (c: Cuenta) => c.nuevos + c.actualizados + c.sinCambios
+const detalle = (c: Cuenta) => `nuevos: ${c.nuevos}, actualizados: ${c.actualizados}, sin cambios: ${c.sinCambios}`
 
-console.log(`nodos importados:    ${nodosParaInsertar.length} (descartados: ${nodosDescartados})`)
-console.log(`vinculos importados: ${vinculosParaInsertar.length} (descartados: ${vinculosDescartados})`)
+console.log(`nodos importados:    ${total(cuentaNodos)} (descartados: ${nodosDescartados}; ${detalle(cuentaNodos)})`)
+console.log(`vinculos importados: ${total(cuentaVinculos)} (descartados: ${vinculosDescartados}; ${detalle(cuentaVinculos)})`)
 console.log(`thumbs sin resolver: ${thumbsSinResolver}`)
+console.log(`salteados, la web gana: ${salteados.length}`)
+for (const s of salteados) console.log(`  - ${s}`)
