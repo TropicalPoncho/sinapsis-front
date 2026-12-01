@@ -105,7 +105,7 @@ La data la carga el dueño por un pipeline de CSV versionado; no hay autenticaci
 - [ ] **VINC-06**: Una persona registrada pide el control de un nodo existente (reclamo) y el admin lo aprueba (Fase 4.2, D-57)
 - [ ] **DATA-12**: Cada nodo tiene un `slug` único con formato `a-z0-9-`, que es su URL; renombrarlo deja el viejo en `slugs_anteriores`, reservado y con redirección; los nombres reservados se rechazan (Fase 4.2, D-59)
 - [ ] **DATA-13**: `nodos` y `vinculos` tienen `updated_by`, `updated_at` y `borrado_en`; la topología y `/api/nodo/[id]` excluyen lo borrado; dos ediciones simultáneas no se pisan en silencio (Fase 4.2, D-58, D-62)
-- [ ] **DATA-14**: El import CSV se niega antes de conectarse si el host no es local, y, después de BEGIN y antes del TRUNCATE, si la base ya tiene alguna cuenta: desde la primera cuenta, la base es de la web (Fase 4.2, D-58)
+- [ ] **DATA-14**: El import CSV es no destructivo: hace upsert por id sin TRUNCATE, nunca borra, no toca cuentas ni permisos, y no pisa ni revive filas editadas o borradas desde la web (las lista); se puede seguir importando a producción (Fase 4.2, D-58 enmendada 2026-11-30)
 - [ ] **UI-23**: `/panel` muestra las entidades que controla la persona, un contador de solicitudes pendientes, las invitaciones que generó y el formulario de entrada si no hay sesión; es un overlay sobre el canvas persistente, y el panel nunca desmonta el canvas (Fase 4.2, D-60)
 
 ## v2 Requirements
