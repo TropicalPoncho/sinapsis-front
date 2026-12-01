@@ -16,18 +16,6 @@ const texto = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim()
 
 type Propuesto = { origen: string; destino: string; tipo_vinculo: string; rol: string | null; desde: string | null; hasta: string | null }
 
-// D-61 (PERM-03): al quedar vigente un INTEGRA, lxs dueñx del integrante (origen) reciben editorx sobre la organización
-// (destino) como filas explícitas con otorgado_por: se revocan sin tocar el vínculo, y autorizar nunca lee vinculos.
-// DO NOTHING es lo que hace que un dueñx nunca se degrade a editorx.
-async function otorgarPorIntegra(c: PoolClient, origen: string, destino: string, otorgadoPor: string) {
-  await c.query(
-    `INSERT INTO permisos (usuario_id, nodo_id, rol, otorgado_por)
-     SELECT p.usuario_id, $2, $3, $4 FROM permisos p WHERE p.nodo_id = $1 AND p.rol = $5
-     ON CONFLICT (usuario_id, nodo_id) DO NOTHING`,
-    [origen, destino, EDITORX, otorgadoPor, DUENX],
-  )
-}
-
 // Patrón 5 (VINC-05): volver a crear un vínculo borrado lo restaura (mismo id) en vez de chocar con vinculos_sin_duplicado.
 // Devuelve false si ya estaba vigente. Un INTEGRA que queda vigente da el editorx de D-61 en la misma transacción (también si
 // se creó directo, Decisión 2 de 04.2-05), pero solo si alguien que puede `otorgar` sobre la organización estuvo de acuerdo:
@@ -46,7 +34,16 @@ async function vincular(c: PoolClient, v: Propuesto, creadoPor: string, uid: str
   if (!rowCount) return false
   if (v.tipo_vinculo === 'INTEGRA') {
     for (const u of consienten) {
-      if (await autorizar(c, u, v.destino, 'otorgar')) { await otorgarPorIntegra(c, v.origen, v.destino, uid); break }
+      if (!(await autorizar(c, u, v.destino, 'otorgar'))) continue
+      // D-61 (PERM-03): lxs dueñx del integrante (origen) reciben editorx sobre la organización (destino) como filas explícitas con
+      // otorgado_por: se revocan sin tocar el vínculo, y autorizar nunca lee vinculos. DO NOTHING: un dueñx nunca baja a editorx.
+      await c.query(
+        `INSERT INTO permisos (usuario_id, nodo_id, rol, otorgado_por)
+         SELECT p.usuario_id, $2, $3, $4 FROM permisos p WHERE p.nodo_id = $1 AND p.rol = $5
+         ON CONFLICT (usuario_id, nodo_id) DO NOTHING`,
+        [v.origen, v.destino, EDITORX, uid, DUENX],
+      )
+      break
     }
   }
   return true
