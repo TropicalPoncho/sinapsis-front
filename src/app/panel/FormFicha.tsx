@@ -7,9 +7,8 @@ import type { BloqueDef } from '../../lib/red/detalle'
 import { ALGORITMOS } from '../../lib/crecimiento/config'
 import { guardarCrecimiento, guardarFicha } from './acciones'
 import type { Estado } from './acciones'
-import { CAMPO } from './FormNodo'
+import { CAMPO, ETIQUETA } from './FormNodo'
 
-const ETIQUETA = 'flex flex-col gap-1 text-sm text-white/70'
 const TOPE = { galeria: 12, enlaces: 10 } as const
 type Fila = Record<string, unknown>
 
