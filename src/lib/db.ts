@@ -6,6 +6,9 @@ import type { PoolClient } from 'pg'
 
 export const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 4 })
 
+// La forma de un id (nodo, vínculo, solicitud, invitación, reclamo) que llega del cliente, antes de tocar la base.
+export const ID = /^[\w-]{1,64}$/
+
 // Un choque con una constraint o un índice único con nombre (pg lo devuelve en `constraint`): la base es la última red ante una
 // carrera, y esto lo traduce a un mensaje legible.
 export const choca = (e: unknown, constraint: string) => (e as { constraint?: string } | null)?.constraint === constraint

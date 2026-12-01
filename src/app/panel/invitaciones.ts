@@ -5,7 +5,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect, RedirectType } from 'next/navigation'
 import { usuarioId } from '../../lib/auth'
-import { pool, transaccion } from '../../lib/db'
+import { ID, pool, transaccion } from '../../lib/db'
 import { autorizar, DUENX, EDITORX } from '../../lib/cuentas/autorizar'
 import { hashToken, nuevoToken } from '../../lib/cuentas/invitacion'
 import { HTML } from '../../lib/red/detalle'
@@ -14,7 +14,6 @@ export type EstadoInvitacion = { ok?: true; url?: string; error?: string } | nul
 export type EstadoReclamo = { ok?: string; error?: string; campos?: Record<string, string> } | null
 type Resultado = { ok?: string; error?: string }
 
-const ID = /^[\w-]{1,64}$/
 const SIN_SESION = 'Tu sesión venció, volvé a entrar'
 // El rol sale de constantes (NFC, Pitfall 6), nunca del texto del cliente.
 const ROLES: Record<string, string> = { duenx: DUENX, editorx: EDITORX }

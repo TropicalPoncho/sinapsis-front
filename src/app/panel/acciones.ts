@@ -6,7 +6,7 @@ import { headers } from 'next/headers'
 import { redirect, RedirectType } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { auth, usuarioId } from '../../lib/auth'
-import { choca, pool, transaccion } from '../../lib/db'
+import { choca, ID, pool, transaccion } from '../../lib/db'
 import { autorizar, DUENX } from '../../lib/cuentas/autorizar'
 import { destinoEntradaValido } from '../../lib/cuentas/invitacion'
 import { erroresNodo, SHAPES_VALIDAS, vizParamsDe } from '../../lib/red/validar'
@@ -19,7 +19,6 @@ import { validarCrecimiento } from '../../lib/crecimiento/config'
 // `campos` devuelve lo tipeado: React 19 resetea el form al terminar la acción y, con un error, se vuelve a mostrar.
 export type Estado = { ok?: true; error?: string; campos?: Record<string, string> } | null
 
-const ID = /^[\w-]{1,64}$/
 // El panel ocupa una sola entrada del historial (Decisión 5 de 04.2-04): toda redirección es replace y conserva `desde`.
 const alPanel = (fd: FormData) => redirect(fd.get('desde') === 'red' ? '/panel?desde=red' : '/panel', RedirectType.replace)
 

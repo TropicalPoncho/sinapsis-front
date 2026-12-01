@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { esquemaDe, validarDetalle } from '../../../../lib/red/detalle'
 import type { BloqueDef } from '../../../../lib/red/detalle'
 import bloques from '../../../../lib/red/bloques.json'
-import { pool } from '../../../../lib/db'
+import { ID, pool } from '../../../../lib/db'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -16,7 +16,7 @@ const leer = async (ruta: string) => JSON.parse(await readFile(join(process.cwd(
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  if (!/^[\w-]{1,64}$/.test(id)) return Response.json({ error: 'id inválido' }, { status: 400 })
+  if (!ID.test(id)) return Response.json({ error: 'id inválido' }, { status: 400 })
   const config = bloques as Record<string, BloqueDef[]>
   try {
     if (process.env.TOPOLOGIA_FIXTURE === '1') {

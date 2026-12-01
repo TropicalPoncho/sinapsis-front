@@ -6,13 +6,12 @@
 import { revalidatePath } from 'next/cache'
 import type { PoolClient } from 'pg'
 import { usuarioId } from '../../lib/auth'
-import { choca, pool, transaccion } from '../../lib/db'
+import { choca, ID, pool, transaccion } from '../../lib/db'
 import { autorizar, DUENX, EDITORX } from '../../lib/cuentas/autorizar'
 import { erroresVinculo } from '../../lib/red/validar'
 
 export type EstadoVinculo = { ok?: string; error?: string; campos?: Record<string, string> } | null
 
-const ID = /^[\w-]{1,64}$/
 const texto = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim()
 
 type Propuesto = { origen: string; destino: string; tipo_vinculo: string; rol: string | null; desde: string | null; hasta: string | null }

@@ -3,7 +3,7 @@
 // historial (Decisión 5 de 04.2-04). Nunca se usa el navegar del Shell.
 import Link from 'next/link'
 import { usuarioId } from '../../lib/auth'
-import { pool } from '../../lib/db'
+import { ID, pool } from '../../lib/db'
 import { autorizar, DUENX, EDITORX } from '../../lib/cuentas/autorizar'
 import { SHAPES_VALIDAS } from '../../lib/red/validar'
 import { esquemaDe, esquemaDeFicha } from '../../lib/red/detalle'
@@ -225,7 +225,7 @@ async function ConSesion({ uid, nodo, deRed }: { uid: string; nodo?: string; deR
 }
 
 async function Editor({ uid, nodoId, esAdmin, deRed }: { uid: string; nodoId: string; esAdmin: boolean; deRed: boolean }) {
-  if (!/^[\w-]{1,64}$/.test(nodoId) || !(await autorizar(pool, uid, nodoId, 'editar'))) return <p role="alert">No tenés permiso sobre este nodo</p>
+  if (!ID.test(nodoId) || !(await autorizar(pool, uid, nodoId, 'editar'))) return <p role="alert">No tenés permiso sobre este nodo</p>
   const { rows } = await pool.query<{
     id: string; node_type: string; label: string; slug: string; descripcion_breve: string | null; subtipo: string; fecha: string | null
     disciplina: string | null; thumb: string | null; color: string | null; shape: string | null; version: string | null
