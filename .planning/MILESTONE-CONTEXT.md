@@ -6,7 +6,7 @@ carpetas de fases y reinicia STATE.
 
 **Enmienda 2026-11-26:** cuentas, invitaciones, permisos y vínculos con aceptación **se adelantaron a la Fase 4.2 de v1.0**
 (`.planning/phases/04.2-cuentas-y-carga-desde-la-web/04.2-CONTEXT.md`, D-54..D-62), por decisión del dueño. ADR-M2-1, M2-3 y M2-5
-quedan reemplazadas por esa fase; M2-2 sigue (Better Auth, D-54) y M2-3 cambia (solicitudes en tabla privada, no `estado` en
+quedan reemplazadas por esa fase (y M2-4 por D-58 enmendada, 2026-11-30); M2-2 sigue (Better Auth, D-54) y M2-3 cambia (solicitudes en tabla privada, no `estado` en
 `vinculos`). Las fases 1, 2, 4 y 5 de abajo pasan a la 4.2; para el milestone 2 quedan las imágenes en R2 (M2-6) y lo que no entre en la 4.2.
 
 **Objetivo:** que lxs creadxrs carguen y mantengan su propia parte de la red (entidades, obras,
@@ -24,6 +24,7 @@ ADRs en Notion (Documentos de Proyecto → Synapsis, estado Propuesto, 2026-11-2
 [M2-6](https://app.notion.com/p/4243d6cb9a588112a86fe21f220021e5)
 
 ### ADR-M2-1 · La invitación es un token para reclamar un nodo, no un email registrado
+> **Reemplazada por la Fase 4.2 (D-57)** (`.planning/phases/04.2-cuentas-y-carga-desde-la-web/04.2-CONTEXT.md`): rol `dueñx` o `editorx` en vez de `administrar`, un solo uso, 7 días, consumo en Aceptar.
 - **Decisión:** el dueño (o quien administre un nodo) genera un link `/invitacion/<token>` atado a un
   nodo existente (típicamente `is_stub`). Quien lo abre inicia sesión con cualquier método y recibe
   `permisos(usuario, nodo, 'administrar')`. Token de un solo uso, con vencimiento, guardado hasheado.
@@ -36,6 +37,7 @@ ADRs en Notion (Documentos de Proyecto → Synapsis, estado Propuesto, 2026-11-2
   y quien lo generó ve quién lo reclamó y puede revocar.
 
 ### ADR-M2-2 · Auth con Better Auth, tablas en una migración del repo
+> **Implementada en la Fase 4.2 como D-54** (`.planning/phases/04.2-cuentas-y-carga-desde-la-web/04.2-CONTEXT.md`) (`db/migrations/004_cuentas.sql`). Sigue vigente.
 - **Decisión:** Better Auth; su SQL se genera y se copia a `db/migrations/004_*.sql`. Métodos:
   Google y magic link por email (proveedor de envío a elegir en la fase, p. ej. Resend).
 - **Por qué:** constraint del proyecto — ninguna herramienta externa autora el DDL
@@ -48,6 +50,7 @@ ADRs en Notion (Documentos de Proyecto → Synapsis, estado Propuesto, 2026-11-2
 - **Riesgo:** el flujo de magic link depende de entregabilidad de email (dominio verificado, SPF/DKIM).
 
 ### ADR-M2-3 · Organizaciones = AGRUPACION existente; aceptación vía `estado` en vínculos; permiso por defecto explícito
+> **Reemplazada por la Fase 4.2 (D-56 y D-61)** (`.planning/phases/04.2-cuentas-y-carga-desde-la-web/04.2-CONTEXT.md`): la aceptación va en la tabla privada `solicitudes_vinculo`, no en `vinculos.estado`; el editorx por INTEGRA exige que consienta alguien que otorga sobre la organización.
 - **Decisión:** no hay nodeType nuevo (invariante: cuatro valores). Productora/colectivo/banda son
   `subtipo`; ser integrante es `INTEGRA`. Se agrega `vinculos.estado` (propuesto/aceptado/rechazado),
   ya previsto en `db/migrations/001_esquema_inicial.sql:149`, con CHECK y migración aditiva; la
@@ -64,12 +67,14 @@ ADRs en Notion (Documentos de Proyecto → Synapsis, estado Propuesto, 2026-11-2
   finos por organización quedan fuera.
 
 ### ADR-M2-4 · Con edición en vivo, la base es la fuente y el import CSV deja de correr en producción
+> **Reemplazada por D-58 enmendada (Fase 4.2, 2026-11-30)** (`.planning/phases/04.2-cuentas-y-carga-desde-la-web/04.2-CONTEXT.md`): el dueño eligió lo contrario. El import sigue corriendo contra producción, ahora no destructivo (upsert por id, la web gana por fila). Lo que sí queda de este ADR: el import viejo con TRUNCATE (en `main` y `ryz2-cloud`) no se corre contra Neon una vez que tenga 004+.
 - **Decisión:** desde que el dashboard escriba en producción, `scripts/migracion/importar.ts`
   (hace TRUNCATE, PROJECT.md "Producción") no se corre contra Neon. Queda para bases locales/semillas.
 - **Riesgo:** correrlo por costumbre borra lo cargado en vivo. Mitigación: guarda en el script que
   rechace `DATABASE_URL` de producción.
 
 ### ADR-M2-5 · El Usuario no es un nodo (corrige AUTH-03/AUTH-04)
+> **Reemplazada por la Fase 4.2 (D-54 y D-57)** (`.planning/phases/04.2-cuentas-y-carga-desde-la-web/04.2-CONTEXT.md`): registrarse sin invitación no crea nada (registro solo por invitación); la invitación da permiso sobre un nodo existente. AUTH-03/AUTH-04 quedaron enmendados en REQUIREMENTS.md.
 - **Decisión:** AUTH-03 ("al registrarse se le crea una neurona") contradice el invariante. Se
   reescribe: registrarse sin invitación crea la primera ENTIDAD que esa persona controla; con
   invitación, reclama una existente. AUTH-04 ("color de su neurona") pasa a ser editar `viz_params`
