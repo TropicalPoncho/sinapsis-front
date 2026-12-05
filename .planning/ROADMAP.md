@@ -175,12 +175,17 @@ Plans:
 ### Phase 04.3: Imágenes en las obras: subida a R2 y galería (INSERTED)
 
 **Goal:** Quien puede editar una obra (dueñx o editorx) sube sus imágenes desde el panel a un bucket R2, elige cuál es la principal (la que usa la neurona) y la ficha las muestra como galería con scroll. Decisiones en `04.3-CONTEXT.md` (2026-12-04).
-**Requirements**: TBD (OBRA-02 y los que salgan del plan)
-**Depends on:** Phase 4.2
-**Plans:** 0 plans
+**Requirements**: OBRA-02, OBRA-05, OBRA-06, OBRA-07, DATA-15, UI-24, UI-25
+**Depends on:** Phase 4.2 (no se ejecuta antes de que el dueño cierre el recorrido de la 4.2)
+**Plans:** 6 plans in 5 waves
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 04.3 to break down; incluye un plan de auditoría ponytail antes de la compuerta humana)
+- [ ] 04.3-01-PLAN.md — Tracer: unx dueñx sube una imagen a una obra contra el stub S3 y la ve en la galería de la ficha (008, aws4fetch 1.0.20, pedir/confirmar, urlDeAsset, recorrido versionado); requisitos de la fase en REQUIREMENTS.md (wave 1)
+- [ ] 04.3-02-PLAN.md — La primera imagen es la neurona (urlDeAsset en el motor, reducir cableado), elegir principal y borrar con la forma repuesta, el formulario del nodo ya no pisa la principal (wave 2)
+- [ ] 04.3-03-PLAN.md — Humo y barrido contra el stub, runbook del bucket, y el dueño crea el bucket y corre el humo contra R2 real (checkpoint) (wave 2)
+- [ ] 04.3-04-PLAN.md — Galería como tira con scroll accesible, uploader completo (alt, aviso de ubicación, límites, cupo, modo sin R2) y la ficha que conserva la galería legada (wave 3)
+- [ ] 04.3-05-PLAN.md — Auditoría ponytail de la fase, gate de autorización de las acciones nuevas y re-smoke de 28 puntos con casos negativos (wave 4)
+- [ ] 04.3-06-PLAN.md — ADRs D-63..D-67 y diagramas en Notion, docs sin drift, runbook hacia producción, recorrido del dueño y decisión sobre 008 en Neon (wave 5)
 
 ### Phase 5: Tropical Poncho Launch
 
@@ -207,5 +212,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 4.1 → 4.2 → 4.3 →
 | 4. UI & Navigation | 13/13 | Complete | 2026-11-26 |
 | 4.1 Expandir nodo y secciones derivadas (INSERTED) | 10/10 | Complete | 2026-11-26 |
 | 4.2 Cuentas y carga desde la web (INSERTED) | 0/9 | Planned | - |
-| 4.3 Imágenes en las obras: subida a R2 y galería (INSERTED) | 0/? | Not started | - |
+| 4.3 Imágenes en las obras: subida a R2 y galería (INSERTED) | 0/6 | Planned | - |
 | 5. Tropical Poncho Launch | 0/? | Not started | - |
