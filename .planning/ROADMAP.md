@@ -29,6 +29,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 4: UI & Navigation** (2026-11-26) - Persistent canvas above the router, Next.js routes as overlays (home, ENTIDAD, OBRA), URL-driven navigation choreographed with camera moves, data-driven menu
 - [x] **Phase 4.1: Expandir nodo y secciones derivadas** (INSERTED) (2026-11-26) - Ficha expandida sobre el canvas, acciones derivadas de los datos, secciones por rol, portfolio por tipo de nodo y vigencia de los vínculos
 - [ ] **Phase 4.2: Cuentas y carga desde la web** (INSERTED) - Login por invitación, panel, carga y edición de lo propio, solicitudes de vínculo, nickname único por entidad
+- [ ] **Phase 4.3: Imágenes en las obras: subida a R2 y galería** (INSERTED) - Subida de imágenes por dueñx/editorx, imagen principal, galería con scroll en la ficha
 - [ ] **Phase 5: Tropical Poncho Launch** - tropicalponcho.art live as the ENTIDAD profile page, on real migrated data, no special-cased code
 
 ## Phase Details
@@ -171,6 +172,16 @@ Plans:
 - [ ] 04.2-08-PLAN.md — Auditoría ponytail de la fase y gate de autorización de todas las Server Actions, con re-smoke headless (wave 5)
 - [ ] 04.2-09-PLAN.md — ADRs D-54..D-62 en Notion con DER, C4 y secuencias en Mermaid; documentos sin drift; UAT del dueño (escritorio y celular con WhatsApp); runbook y decisión de Neon, que cruza el dueño (wave 6)
 
+### Phase 04.3: Imágenes en las obras: subida a R2 y galería (INSERTED)
+
+**Goal:** Quien puede editar una obra (dueñx o editorx) sube sus imágenes desde el panel a un bucket R2, elige cuál es la principal (la que usa la neurona) y la ficha las muestra como galería con scroll. Decisiones en `04.3-CONTEXT.md` (2026-12-04).
+**Requirements**: TBD (OBRA-02 y los que salgan del plan)
+**Depends on:** Phase 4.2
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 04.3 to break down; incluye un plan de auditoría ponytail antes de la compuerta humana)
+
 ### Phase 5: Tropical Poncho Launch
 
 **Goal**: tropicalponcho.art works as the live proof point that the model needs no special-casing — the ENTIDAD profile page for Tropical Poncho, running on the real migrated production data.
@@ -186,7 +197,7 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 4.1 → 4.2 → 5 (2 and 3 can run in parallel — both depend only on Phase 1)
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 4.1 → 4.2 → 4.3 → 5 (2 and 3 can run in parallel — both depend only on Phase 1)
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -196,4 +207,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 4.1 → 4.2 → 5 (2 an
 | 4. UI & Navigation | 13/13 | Complete | 2026-11-26 |
 | 4.1 Expandir nodo y secciones derivadas (INSERTED) | 10/10 | Complete | 2026-11-26 |
 | 4.2 Cuentas y carga desde la web (INSERTED) | 0/9 | Planned | - |
+| 4.3 Imágenes en las obras: subida a R2 y galería (INSERTED) | 0/? | Not started | - |
 | 5. Tropical Poncho Launch | 0/? | Not started | - |
