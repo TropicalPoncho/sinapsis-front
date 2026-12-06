@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { construirAdyacencia } from './adyacencia.ts'
-import { resolverVista } from './resolverVista.ts'
+import { duenasDe, resolverVista } from './resolverVista.ts'
 import type { Vista, Subgrafo, NodoGrafo, VinculoGrafo } from '@/types/vista'
 
 const vp = { shape: 'Marble', color: '#6EE7B7' }
@@ -304,5 +304,45 @@ describe('vinculosEntreAgrupaciones', () => {
     for (const extra of [{ vinculosEntreAgrupaciones: undefined }, { vinculosEntreAgrupaciones: false }]) {
       assert.ok(!resolver(base, vistaAreas(extra)).vinculos.some((l) => l.id.startsWith('entre:')))
     }
+  })
+
+  // 261204-t5k: las áreas (AGRUPACION con un COMPONE entrante desde una ENTIDAD) son internas de su dueña.
+  // `S`: AGRUPACION a la que solo compone una OBRA (no es área de nadie). `m`: ENTIDAD miembro de `X`, área de `ent`.
+  describe('areasInternas', () => {
+    const nodosI = [...nodosA, nd('S', 'AGRUPACION'), nd('o', 'OBRA'), nd('X', 'AGRUPACION'), nd('m', 'ENTIDAD')]
+    const vinI = [...base, ln('s1', 'o', 'S', 'COMPONE'), ln('cX', 'ent', 'X', 'COMPONE'), ln('mX', 'X', 'm', 'COMPONE'), ln('pe', 'p', 'ent', 'COLABORO_EN'), ln('pm', 'p', 'm', 'COLABORO_EN')]
+    const adyI = construirAdyacencia({ nodos: nodosI, vinculos: vinI })
+    const vistaP = (extra: Partial<Vista> = {}): Vista => ({
+      raiz: 'p', profundidad: 2, direccion: 'ambas', filtroNodeTypes: ['ENTIDAD', 'AGRUPACION'], filtroVinculos: [],
+      incluirRaiz: true, modoOrden: 'grafo', vinculosVirtuales: false, ...extra,
+    })
+    const idsI = (v: Vista) => resolverVista(adyI, v).nodos.map((n) => n.id).sort()
+
+    test('duenasDe: la ENTIDAD que compone el área; nada para una entidad, una obra o una agrupación sin dueña', () => {
+      assert.deepEqual(duenasDe(adyI, 'A'), ['ent']); assert.deepEqual(duenasDe(adyI, 'X'), ['ent'])
+      assert.deepEqual(duenasDe(adyI, 'ent'), []); assert.deepEqual(duenasDe(adyI, 'mA'), [])
+      assert.deepEqual(duenasDe(adyI, 'S'), []) // solo la compone una OBRA
+    })
+    test('con una raíz que no es la dueña el área queda afuera; sin el campo se ve; la dueña la ve', () => {
+      const sin = idsI(vistaP())
+      assert.ok(sin.includes('A') && sin.includes('D'))
+      const con = idsI(vistaP({ areasInternas: true }))
+      assert.ok(!['A', 'B', 'C', 'D', 'X'].some((a) => con.includes(a)), con.join())
+      assert.ok(con.includes('ent') && con.includes('m') && con.includes('p'))
+      const duena = resolverVista(adyI, { ...vistaAreas({ areasInternas: true }), filtroVinculos: ['COMPONE', 'PRECEDE'] }).nodos.map((n) => n.id).sort()
+      assert.deepEqual(duena, ['A', 'B', 'C', 'D', 'X', 'ent'])
+    })
+    test('una agrupación sin dueña ENTIDAD se ve igual', () => {
+      const v = vistaP({ raiz: 'o', profundidad: 1, filtroNodeTypes: ['AGRUPACION'], areasInternas: true })
+      assert.deepEqual(idsI(v), ['S', 'o'])
+    })
+    test('en la Vista global con el campo prendido no entra ningún área', () => {
+      const g = idsI(vistaP({ raiz: null, profundidad: 0, areasInternas: true }))
+      assert.ok(!['A', 'B', 'C', 'D', 'X'].some((a) => g.includes(a)) && g.includes('S') && g.includes('ent'))
+    })
+    test('el área que queda afuera sigue puenteando a sus dos vecinos visibles', () => {
+      const sub = resolverVista(adyI, vistaP({ areasInternas: true, vinculosVirtuales: true }))
+      assert.ok(sub.vinculos.some((l) => l.id === 'puente:ent|m:X' && l.virtual))
+    })
   })
 })

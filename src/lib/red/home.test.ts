@@ -30,18 +30,32 @@ test('tope exacto y nunca superado', () => {
   assert.equal(fraccionHome(ady, { semilla: 's', limite: 15 }).nodos.length, 15)
   assert.ok(fraccionHome(ady, { semilla: 's', limite: 7 }).nodos.length <= 7)
 })
-test('solo colectivas y áreas: sin personas, obras ni eventos', () => {
+test('solo colectivas y agrupaciones sueltas: sin personas, obras ni eventos', () => {
+  // 261204-t5k: las AGRUPACION sintéticas de este `ady` no tienen dueña (ningún COMPONE desde una ENTIDAD), así que siguen entrando.
   const s = fraccionHome(ady, { semilla: 's', limite: 20 })
   assert.ok(s.nodos.length > 0)
   for (const n of s.nodos) assert.ok(n.nodeType === 'AGRUPACION' || ['productora', 'sello'].includes(n.subtipo), n.id)
   assert.ok(s.nodos.some((n) => n.nodeType === 'ENTIDAD') && s.nodos.some((n) => n.nodeType === 'AGRUPACION'))
 })
 test('criterio por subtipo real de ENTIDAD', () => {
-  const e = (subtipo: string) => esDelHome(nodo('z', 'ENTIDAD', subtipo))
+  const e = (subtipo: string) => esDelHome(nodo('z', 'ENTIDAD', subtipo), ady)
   for (const ok of ['productora', 'sello', 'centro_cultural', 'colectivo', 'plataforma', 'banda', 'proyecto']) assert.ok(e(ok), ok)
   for (const no of ['persona', 'duo']) assert.ok(!e(no), no)
-  assert.ok(esDelHome(nodo('z', 'AGRUPACION', 'area')))
-  assert.ok(!esDelHome(nodo('z', 'OBRA', 'disco')) && !esDelHome(nodo('z', 'EVENTO', 'festival')))
+  assert.ok(esDelHome(nodo('z', 'AGRUPACION', 'area'), ady))
+  assert.ok(!esDelHome(nodo('z', 'OBRA', 'disco'), ady) && !esDelHome(nodo('z', 'EVENTO', 'festival'), ady))
+})
+test('las áreas de una entidad son internas: no entran al home, las agrupaciones sueltas sí (261204-t5k)', () => {
+  // `p` (productora) compone el área `A`; a `S` solo la compone una OBRA: no es área de nadie.
+  const n = [nodo('p', 'ENTIDAD', 'productora'), nodo('A', 'AGRUPACION', 'area'), nodo('S', 'AGRUPACION', 'serie'), nodo('o', 'OBRA', 'disco')]
+  const a = construirAdyacencia({
+    nodos: n,
+    vinculos: [
+      { id: 'v1', origen: 'p', destino: 'A', tipoVinculo: 'COMPONE' },
+      { id: 'v2', origen: 'o', destino: 'S', tipoVinculo: 'COMPONE' },
+    ],
+  })
+  assert.ok(!esDelHome(a.nodos.get('A')!, a)); assert.ok(esDelHome(a.nodos.get('S')!, a)); assert.ok(esDelHome(a.nodos.get('p')!, a))
+  assert.deepEqual(ids(fraccionHome(a, { semilla: 's', limite: 10 })).sort(), ['S', 'p'])
 })
 test('vínculos inducidos', () => {
   const s = fraccionHome(ady, { semilla: 's', limite: 20 })
