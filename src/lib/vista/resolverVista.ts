@@ -35,6 +35,16 @@ function pasaFiltroNodo(vista: Vista, n: NodoGrafo): boolean {
   return true
 }
 
+// 261204-t5k: ÚNICA definición de "área de una entidad" para el home (`esDelHome`) y para las Vistas (`areasInternas`): los ids de las
+// ENTIDAD que tienen un COMPONE hacia `id`, solo si `id` es una AGRUPACION; si no, []. Vive en la capa vista porque `resolverVista` no
+// puede importar de `src/lib/red`. `agrupadoresDe` (lee la misma relación desde la dueña, para el menú) y `padreDe(…, 'ENTIDAD')` (elige
+// una por nombre, para el título) quedan en `menus.ts`.
+// ponytail: un solo nivel; un área dentro de un área no hereda la dueña. Salida: recorrer COMPONE hacia arriba si aparece ese caso.
+export function duenasDe(ady: Adyacencia, id: string): string[] {
+  if (ady.nodos.get(id)?.nodeType !== 'AGRUPACION') return []
+  return (ady.entra.get(id) ?? []).filter((v) => v.tipoVinculo === 'COMPONE' && ady.nodos.get(v.origen)?.nodeType === 'ENTIDAD').map((v) => v.origen)
+}
+
 // D-puentes: un nodo alcanzado por el BFS pero que no entró en la Vista (filtrado por tipo, o
 // simplemente sin lugar tras el límite) conectaba entre sí a los nodos que sí quedaron. Sin esto
 // ese camino se pierde entero y esos nodos quedan sueltos. Nunca se persiste — se recalcula acá
@@ -157,9 +167,16 @@ export function resolverVista(
 
   // La raíz (o yaCargados) queda exenta del filtro de nodo: es el ancla de la Vista, no un
   // resultado de búsqueda. En la vista global no hay ancla, así que el filtro aplica siempre.
+  // `areasInternas` (261204-t5k): un área entra solo si la raíz es una de sus dueñas (la raíz misma ya está exenta). Igual que el filtro de
+  // tipo, la saca de `nodos` pero sigue en `alcanzados`, así `puentesDe` puede puentear a través de ella. En la Vista global no entra ninguna.
+  const ajena = (id: string) => {
+    if (!vista.areasInternas) return false
+    const d = duenasDe(ady, id)
+    return d.length > 0 && !(vista.raiz !== null && d.includes(vista.raiz))
+  }
   let visibles = new Map(
     [...alcanzados].filter(
-      ([id]) => (!esGlobal && inicial.has(id)) || pasaFiltroNodo(vista, ady.nodos.get(id)!),
+      ([id]) => (!esGlobal && inicial.has(id)) || (pasaFiltroNodo(vista, ady.nodos.get(id)!) && !ajena(id)),
     ),
   )
 

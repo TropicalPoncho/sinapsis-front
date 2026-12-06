@@ -113,6 +113,9 @@ for (const n of topo.nodos) {
     if (!e1 || dib.length !== pares || unicos.size !== pares || sinUnir.length) falla(`E1 ${slug}: ${s.nodos.length} nodos, ${dib.length} dibujables (esperado ${mias.size} y ${pares}), sinUnir ${sinUnir.length}`)
     // E2: con raiz=1 esta la raiz
     if (!r1.nodos.some((x) => x.id === n.id)) falla(`E2 ${slug}: con raiz=1 la raiz no esta`)
+    // F2: la duena con ?prof=2 ve sus areas (entran en el tope).
+    const p2o = (conAreas[slug] as { prof2: { areasPresentes: number } }).prof2
+    if (p2o.areasPresentes !== mias.size) falla(`F2 ${slug}: con ?prof=2 ve ${p2o.areasPresentes} de sus ${mias.size} areas`)
   }
 }
 
@@ -129,6 +132,10 @@ for (const n of topo.nodos) {
     if (ajenas.length) fugas.push(`${clave}: ${ajenas.sort().join(', ')}`)
   }
 }
+
+// H1: el home no tiene areas con duena. F1: ninguna red muestra un area ajena.
+for (const x of home.nodos) if (x.nodeType === 'AGRUPACION' && duenas.has(x.id)) falla(`H1: el home muestra el area ${x.label}`)
+if (fugas.length) falla(`F1: ${fugas.length} redes muestran un area ajena (p. ej. ${fugas[0]})`)
 
 const ref = (slug: string, prof: number | null = null) => (idx.idPorSlug.has(slug) ? resumen(escena(slug, prof)) : null)
 const ramaP2 = idx.idPorSlug.has('rama-cerratto')

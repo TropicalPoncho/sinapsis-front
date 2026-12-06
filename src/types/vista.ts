@@ -69,6 +69,12 @@ export interface Vista {
   // 2026-12-04). Solo entre agrupaciones visibles; un par ya unido por un vínculo real dibujado no recibe el virtual. Nunca se persiste.
   // Opcional: ausente = apagado, así las Vistas que no lo piden no cambian.
   vinculosEntreAgrupaciones?: boolean
+  // true = un área (AGRUPACION que una ENTIDAD COMPONE) entra a la Vista solo si la raíz es una de sus dueñas o el área misma (D-24, enmendada
+  // el 2026-12-04, pedido del dueño: "las áreas son internas de tp, no tienen que verse en la red general"). Regla por estructura, sin ids ni
+  // nombres (`duenasDe`). Se aplica en el filtro final de visibles, como el de tipo: el área sale de `nodos` pero sigue sirviendo de puente.
+  // En la Vista global no entra ninguna. "Interna" no es privada: sigue en el dump de topología y se abre por URL directa.
+  // Opcional: ausente = apagado, así las Vistas que no lo piden no cambian.
+  areasInternas?: boolean
 }
 
 export interface NodoGrafo {

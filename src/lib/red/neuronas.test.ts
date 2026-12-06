@@ -44,7 +44,8 @@ const secciones = (slug: string) => seccionesDe(ady, id(slug), vocab)
 // D-49: la vigencia se mide con una fecha fija, nunca con el reloj.
 const HOY = '2026-10-24'
 
-// Contexto -> [escena antes de D-45, escena ahora, tipos ahora, vínculos PRECEDE dibujados]. Entrar a una red es `red = enfocado = slug` (Overlay: Entrar / irA(.., true)).
+// Contexto -> [escena antes de D-45, escena ahora, tipos ahora, vínculos PRECEDE dibujados]. 261204-t5k: la columna "antes de D-45" pierde 1 en las
+// entidades cuya Vista general alcanzaba Obras (área de Tropical, interna desde 261204-t5k) y 5 en Laura Trotta (alcanzaba las 5 áreas): la misma Vista, sin áreas. Entrar a una red es `red = enfocado = slug` (Overlay: Entrar / irA(.., true)).
 const entrar: [string, number, number, Record<string, number>, number][] = [
   ['tropical-poncho', 5, 5, { AGRUPACION: 5 }, 0], // 261204-t5k: antes 6 ({ ENTIDAD: 1, AGRUPACION: 5 }); la raíz ya no se dibuja. La columna "antes de D-45" es la misma Vista de D-24
   ['obras', 17, 17, { EVENTO: 17 }, 18],
@@ -52,21 +53,21 @@ const entrar: [string, number, number, Record<string, number>, number][] = [
   ['tempistica-i', 40, 40, { EVENTO: 3, ENTIDAD: 37 }, 2],
   ['alterego', 7, 7, { EVENTO: 2, ENTIDAD: 5 }, 1],
   ['entropia-mapping', 3, 3, { OBRA: 1, ENTIDAD: 1, EVENTO: 1 }, 0],
-  ['keuken-aonikenk', 16, 5, { ENTIDAD: 1, EVENTO: 4 }, 1],
-  ['espacio-ave-fenix', 30, 5, { ENTIDAD: 1, EVENTO: 4 }, 1],
+  ['keuken-aonikenk', 15, 5, { ENTIDAD: 1, EVENTO: 4 }, 1],
+  ['espacio-ave-fenix', 29, 5, { ENTIDAD: 1, EVENTO: 4 }, 1],
   ['rama-cerratto', 40, 17, { ENTIDAD: 1, EVENTO: 15, OBRA: 1 }, 14],
-  ['rayo', 40, 3, { ENTIDAD: 1, EVENTO: 2 }, 1],
-  ['club-weyba', 9, 3, { ENTIDAD: 1, EVENTO: 2 }, 1],
-  ['in-session', 16, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
-  ['kirtan-rock', 15, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
-  ['cultura-del-sur', 23, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
+  ['rayo', 39, 3, { ENTIDAD: 1, EVENTO: 2 }, 1],
+  ['club-weyba', 8, 3, { ENTIDAD: 1, EVENTO: 2 }, 1],
+  ['in-session', 15, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
+  ['kirtan-rock', 14, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
+  ['cultura-del-sur', 22, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
   ['federico-urdinez', 6, 6, { ENTIDAD: 6 }, 0],
-  ['luca-zisa', 16, 4, { ENTIDAD: 1, EVENTO: 3 }, 1],
-  ['juan-balladobres', 19, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
-  ['laura-trotta', 37, 3, { ENTIDAD: 1, EVENTO: 2 }, 0],
-  ['melodrumma', 14, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
-  ['julieta-agriano', 16, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
-  ['aggromance', 23, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
+  ['luca-zisa', 15, 4, { ENTIDAD: 1, EVENTO: 3 }, 1],
+  ['juan-balladobres', 18, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
+  ['laura-trotta', 32, 3, { ENTIDAD: 1, EVENTO: 2 }, 0],
+  ['melodrumma', 13, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
+  ['julieta-agriano', 15, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
+  ['aggromance', 22, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
   ['rochi', 1, 1, { ENTIDAD: 1 }, 0], // sin vínculos: la escena es ella sola
 ]
 for (const [slug, antes, ahora, tipos, precede] of entrar) {

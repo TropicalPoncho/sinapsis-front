@@ -1,6 +1,6 @@
 import type { Adyacencia } from '../vista/adyacencia.ts'
 import type { NodoGrafo, NodeType, Subgrafo } from '../../types/vista.ts'
-import { puentesDe } from '../vista/resolverVista.ts'
+import { duenasDe, puentesDe } from '../vista/resolverVista.ts'
 
 // PERF-01 mide ~100 nodos a 30fps con CPU 4x, pero la carga `warmupTicks(300)` síncrona es el
 // techo real; se ajusta con una corrida real. El override por `?limite=` lo lee el puente.
@@ -29,22 +29,22 @@ function hash(s: string): number {
   return h
 }
 
-// Criterio del home, único lugar: lo colectivo. Entidades que producen o albergan (productora, sello,
-// centro cultural, colectivo, plataforma) y las áreas (AGRUPACION). Sin personas, dúos, bandas ni proyectos,
-// ni las obras sueltas (esas se ven al entrar a la red de su autor/a): el home es la puerta a quién hace
-// las cosas, y con ~140 personas era un bardo de neuronas. Los subtipos son los códigos de `subtipos`.
+// Criterio del home, único lugar: lo colectivo. Entidades que producen o albergan (productora, sello, centro cultural, colectivo,
+// plataforma) y las agrupaciones que no son área de una entidad; las áreas son internas de su dueña y se ven al entrar a ella (pedido
+// del dueño, 2026-11-26). Sin personas, dúos, bandas ni proyectos, ni las obras sueltas (esas se ven al entrar a la red de su autor/a): el
+// home es la puerta a quién hace las cosas, y con ~140 personas era un bardo de neuronas. Los subtipos son los códigos de `subtipos`.
 // ponytail: criterio fijo en código; el dueño quiere que cada unx configure qué mostrar. Salida: leerlo de una
 // Vista guardada por creadxr (la Vista es configuración, nunca un campo del nodo) cuando exista el alta de Vistas.
 const SUBTIPOS_COLECTIVOS: ReadonlySet<string> = new Set(['productora', 'sello', 'centro_cultural', 'colectivo', 'plataforma', 'banda', 'proyecto'])
-export const esDelHome = (n: NodoGrafo): boolean =>
-  n.nodeType === 'AGRUPACION' || (n.nodeType === 'ENTIDAD' && SUBTIPOS_COLECTIVOS.has(n.subtipo))
+export const esDelHome = (n: NodoGrafo, ady: Adyacencia): boolean =>
+  n.nodeType === 'AGRUPACION' ? duenasDe(ady, n.id).length === 0 : n.nodeType === 'ENTIDAD' && SUBTIPOS_COLECTIVOS.has(n.subtipo)
 
 export function fraccionHome(
   ady: Adyacencia,
   { semilla, limite }: { semilla: string; limite: number },
 ): Subgrafo {
   const rnd = prng(hash(semilla))
-  const candidatos = [...ady.nodos.values()].filter(esDelHome)
+  const candidatos = [...ady.nodos.values()].filter((n) => esDelHome(n, ady))
   const elegidos = new Map<string, NodoGrafo>()
   const elegir = (xs: NodoGrafo[]) => xs[Math.floor(rnd() * xs.length)]
 
@@ -53,7 +53,7 @@ export function fraccionHome(
     for (const id of elegidos.keys()) {
       for (const v of [...(ady.sale.get(id) ?? []), ...(ady.entra.get(id) ?? [])]) {
         const otro = ady.nodos.get(v.origen === id ? v.destino : v.origen)
-        if (otro && esDelHome(otro) && !elegidos.has(otro.id)) out.set(otro.id, otro)
+        if (otro && esDelHome(otro, ady) && !elegidos.has(otro.id)) out.set(otro.id, otro)
       }
     }
     return [...out.values()]

@@ -50,11 +50,8 @@ export const profDefecto = (tipo?: NodeType): number => (tipo === 'ENTIDAD' ? 2 
 const VINCULOS_AL_ENTRAR: TipoVinculo[] = ['COMPONE', 'PRECEDE']
 const soloComponeAlEntrar = (tipo: NodeType | undefined) => tipo === 'AGRUPACION'
 const TIPOS_AL_ENTRAR_ENTIDAD: NodeType[] = ['ENTIDAD', 'AGRUPACION']
-// La red de una obra o un evento no muestra el área que la contiene (Obras en SOMA, Laboratorios en Ryzomatica): el área es
-// interna de la entidad, como el `raiz: false` de entrar a un área (pedido del dueño, UAT de cierre 2026-11-26).
-// ponytail: saca toda AGRUPACION, porque hoy todas son áreas de Tropical. Si aparece una serie o un ciclo que sí deba verse
-// desde su obra, la regla pasa a ser por estructura (AGRUPACION con COMPONE entrante desde una ENTIDAD) en `subgrafoDe`.
-const TIPOS_EN_RED_DE_OBRA: NodeType[] = ['ENTIDAD', 'OBRA', 'EVENTO']
+// Las áreas (AGRUPACION que una ENTIDAD COMPONE) son internas de su dueña y quedan afuera de toda otra red por `areasInternas` (261204-t5k): la
+// red de una obra o un evento no muestra el área que la contiene (Obras en SOMA), pero sí una serie sin entidad dueña.
 
 export function estadoDesdeUrl(pathname: string, search: string): EstadoRed {
   const [, seg, slug] = pathname.split('/')
@@ -104,7 +101,7 @@ export const vistaDe = (e: EstadoRed, redId: string | null, tipoRed?: NodeType, 
   const vista: Vista = {
     raiz: redId,
     profundidad: e.prof ?? profDefecto(tipoRed),
-    filtroNodeTypes: tipoRed === 'ENTIDAD' ? TIPOS_AL_ENTRAR_ENTIDAD : tipoRed === 'OBRA' || tipoRed === 'EVENTO' ? TIPOS_EN_RED_DE_OBRA : [],
+    filtroNodeTypes: tipoRed === 'ENTIDAD' ? TIPOS_AL_ENTRAR_ENTIDAD : [],
     filtroVinculos: soloComponeAlEntrar(tipoRed) ? VINCULOS_AL_ENTRAR : [],
     direccion: soloComponeAlEntrar(tipoRed) ? 'sale' : 'ambas',
     incluirRaiz: e.raiz ?? incluirRaizDefecto(tipoRed),
@@ -113,6 +110,9 @@ export const vistaDe = (e: EstadoRed, redId: string | null, tipoRed?: NodeType, 
     // Prendido por defecto (D-puentes): un nodo fuera de la Vista no debería dejar sueltos a los que
     // conectaba. `?puentes=0` lo apaga para comparar, pensando en el panel de opciones de muestra.
     vinculosVirtuales: e.puentes ?? true,
+    // Las áreas son internas de su dueña (D-24 enmendada, 261204-t5k): campo y no regla fija de `resolverVista` por el contrato (VIST-01) y
+    // porque D-24 ya descartó cambiar `resolverVista` en silencio para toda Vista. Reemplaza el filtro por tipo de la red de una obra (db8e3de).
+    areasInternas: true,
   }
   if (tipoRed !== 'ENTIDAD' || e.prof !== null) return vista // `?prof` explícito da la Vista general de arriba
   // D-24 (G-08, enmendada 2026-12-04): una entidad con áreas entra con sus áreas, unidas todas con todas, y sin dibujar la raíz
