@@ -46,7 +46,7 @@ const HOY = '2026-10-24'
 
 // Contexto -> [escena antes de D-45, escena ahora, tipos ahora, vínculos PRECEDE dibujados]. Entrar a una red es `red = enfocado = slug` (Overlay: Entrar / irA(.., true)).
 const entrar: [string, number, number, Record<string, number>, number][] = [
-  ['tropical-poncho', 6, 6, { ENTIDAD: 1, AGRUPACION: 5 }, 0],
+  ['tropical-poncho', 5, 5, { AGRUPACION: 5 }, 0], // 261204-t5k: antes 6 ({ ENTIDAD: 1, AGRUPACION: 5 }); la raíz ya no se dibuja. La columna "antes de D-45" es la misma Vista de D-24
   ['obras', 17, 17, { EVENTO: 17 }, 18],
   ['soma', 18, 18, { EVENTO: 3, ENTIDAD: 14, OBRA: 1 }, 2],
   ['tempistica-i', 40, 40, { EVENTO: 3, ENTIDAD: 37 }, 2],
@@ -86,6 +86,35 @@ test('neuronas: la home son las entidades colectivas y las áreas (quick 261029-
   assert.deepEqual(new Set(r.sub.nodos.filter((n) => n.nodeType === 'ENTIDAD').map((n) => n.subtipo)), new Set(['productora', 'centro_cultural', 'sello', 'colectivo', 'plataforma', 'banda', 'proyecto']))
   assert.ok(r.sub.nodos.length < LIMITE_HOME) // cabe entera: no hay muestra al azar, la semilla no cambia nada
   assert.deepEqual(escena(E(null, null)).sub.nodos.map((n) => n.id), r.sub.nodos.map((n) => n.id))
+})
+
+// Dibujable = los dos extremos están en la escena: lo que deja pasar el adaptador.
+const dibujables = (sub: { nodos: NodoGrafo[]; vinculos: { origen: string; destino: string; virtual?: boolean }[] }) => {
+  const ids = new Set(sub.nodos.map((n) => n.id))
+  return sub.vinculos.filter((v) => ids.has(v.origen) && ids.has(v.destino))
+}
+
+test('D-24 enmendada (261204-t5k): Tropical son sus 5 áreas, sin la raíz y todas con todas', () => {
+  const tp = id('tropical-poncho')
+  const areas = agrupadoresDe(ady, tp).map((a) => a.id)
+  assert.equal(areas.length, 5)
+  const { sub } = escena(E('tropical-poncho', 'tropical-poncho'))
+  assert.deepEqual(sub.nodos.map((n) => n.id).sort(), [...areas].sort()); assert.ok(!sub.nodos.some((n) => n.id === tp))
+  // 10 = C(5,2): cada par de áreas unido por un virtual `entre:`, y ninguno real (las áreas no se vinculan entre sí en los CSV).
+  const dib = dibujables(sub)
+  assert.equal(dib.length, 10); assert.ok(dib.every((v) => v.virtual))
+  const pares = new Set(areas.flatMap((a, i) => areas.slice(i + 1).map((b) => [a, b].sort().join('|'))))
+  assert.deepEqual(new Set(dib.map((v) => [v.origen, v.destino].sort().join('|'))), pares)
+  // `?raiz=1` la vuelve a mostrar con sus 5 COMPONE reales: 5 + 10.
+  const conRaiz = subgrafoDe(ady, idx, { ...E('tropical-poncho', 'tropical-poncho'), raiz: true }, [], { semilla: 'auditoria', limiteHome: LIMITE_HOME }).sub
+  assert.ok(conRaiz.nodos.some((n) => n.id === tp)); assert.equal(dibujables(conRaiz).length, 15)
+  const p2 = escena(E('tropical-poncho', 'tropical-poncho', 2)).sub
+  assert.equal(p2.nodos.length, 40); assert.deepEqual(tiposDe(p2), { ENTIDAD: 35, AGRUPACION: 5 })
+  // D-23: lo que la ficha de Tropical sumaría a su red queda unido a algo, aunque la raíz ya no esté en la escena.
+  for (const s of secciones('tropical-poncho')) for (const q of s.nodos) {
+    const r = escena(E('tropical-poncho', idx.slugPorId.get(q.id)!))
+    if (r.sumados.includes(q.id)) assert.ok(dibujables(r.sub).some((v) => v.origen === q.id || v.destino === q.id), `${ady.nodos.get(q.id)!.label} queda suelto`)
+  }
 })
 
 test('D-45: una entidad sin áreas ve su raíz y sus eventos y obras, sin otras personas y con los PRECEDE', () => {

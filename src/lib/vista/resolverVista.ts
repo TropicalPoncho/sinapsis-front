@@ -85,45 +85,21 @@ export function puentesDe(
   return puentes
 }
 
-// D-24: las áreas (AGRUPACION) visibles se unen entre sí cuando sus miembros se tocan. Regla del dueño:
-// "hay nodos que son parte de un área que se vinculan con nodos de otra área, y eso genera el vínculo
-// virtual". Miembro = destino de un COMPONE que sale del área. Une a A y B un vínculo real, del tipo y
-// sentido que sea, entre un miembro de A y uno de B, o un miembro que está en las dos. Un vínculo virtual
-// por par, con rol legible; un par ya unido por un vínculo real dibujado no recibe el virtual. Nunca se persiste.
-// ponytail: un solo nivel de membresía (una serie dentro de un área no propaga) y solo la primera evidencia
-// en el rol; salida: recorrer COMPONE en profundidad o contar evidencias si el UAT lo pide.
-function vinculosEntreAgrupaciones(
-  ady: Adyacencia,
-  nodos: readonly NodoGrafo[],
-  yaConectados: Set<string>,
-): VinculoGrafo[] {
-  const areas = nodos
-    .filter((n) => n.nodeType === 'AGRUPACION')
-    .map((n) => ({
-      id: n.id,
-      miembros: new Set((ady.sale.get(n.id) ?? []).filter((v) => v.tipoVinculo === 'COMPONE').map((v) => v.destino)),
-    }))
-  const label = (id: string) => ady.nodos.get(id)?.label ?? id
+// D-24 (enmendada 2026-12-04, quick 261204-t5k): las áreas (AGRUPACION) visibles se unen TODAS CON TODAS, sin condición. Regla del
+// dueño (UAT de cierre del 2026-11-26, confirmada el 2026-12-04): "dentro de tropical quiero ver todas conectadas entre sí". Reemplaza
+// la derivación por miembros. Un vínculo virtual por par (`entre:x|y`, ids ordenados), sin `rol`; un par ya unido por un vínculo real
+// dibujado (un PRECEDE curado) no recibe el virtual. Nunca se persiste.
+// ponytail: N(N-1)/2 líneas: 10 con 5 áreas, 780 con el tope de 40 (PERF-01). Salida: un anillo, o derivar por miembros otra vez,
+// si una entidad pasa de unas 12 áreas.
+function vinculosEntreAgrupaciones(nodos: readonly NodoGrafo[], yaConectados: Set<string>): VinculoGrafo[] {
+  const ids = nodos.filter((n) => n.nodeType === 'AGRUPACION').map((n) => n.id).sort()
   const out: VinculoGrafo[] = []
-  for (let i = 0; i < areas.length; i++) {
-    for (let j = i + 1; j < areas.length; j++) {
-      const [A, B] = [areas[i], areas[j]]
-      const [x, y] = [A.id, B.id].sort()
-      const clave = `${x}|${y}`
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) {
+      const clave = `${ids[i]}|${ids[j]}`
       if (yaConectados.has(clave)) continue
-      let rol: string | undefined
-      const comun = [...A.miembros].find((m) => B.miembros.has(m))
-      if (comun !== undefined) rol = `Comparten ${label(comun)}`
-      else {
-        for (const m of A.miembros) {
-          const v = [...(ady.sale.get(m) ?? []), ...(ady.entra.get(m) ?? [])]
-            .find((e) => B.miembros.has(e.origen === m ? e.destino : e.origen))
-          if (v) { rol = `Vinculadas por ${label(m)} y ${label(v.origen === m ? v.destino : v.origen)}`; break }
-        }
-      }
-      if (rol === undefined) continue
       yaConectados.add(clave)
-      out.push({ id: `entre:${clave}`, origen: x, destino: y, tipoVinculo: 'COLABORO_EN', rol: rol.slice(0, 60), virtual: true })
+      out.push({ id: `entre:${clave}`, origen: ids[i], destino: ids[j], tipoVinculo: 'COLABORO_EN', virtual: true })
     }
   }
   return out
@@ -232,7 +208,7 @@ export function resolverVista(
   if (vista.vinculosVirtuales || vista.vinculosEntreAgrupaciones) {
     const yaConectados = new Set(vinculos.map((v) => [v.origen, v.destino].sort().join('|')))
     if (vista.vinculosVirtuales) vinculos.push(...puentesDe(ady, alcanzados.keys(), idsVisiblesParaVinculos, yaConectados))
-    if (vista.vinculosEntreAgrupaciones) vinculos.push(...vinculosEntreAgrupaciones(ady, nodos, yaConectados))
+    if (vista.vinculosEntreAgrupaciones) vinculos.push(...vinculosEntreAgrupaciones(nodos, yaConectados))
   }
 
   return { nodos, vinculos }

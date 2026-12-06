@@ -87,10 +87,12 @@ test('vistaDe', () => {
   assert.equal(vistaDe(E({ raiz: true }), 'r', 'AGRUPACION').incluirRaiz, true)
 })
 
-test('vistaDe: entidad con áreas entra como la raíz y sus áreas (D-24)', () => {
+test('vistaDe: entidad con áreas entra con sus áreas y sin la raíz (D-24, enmendada 261204-t5k)', () => {
   const v = vistaDe(E(), 'r', 'ENTIDAD', true)
   assert.equal(v.profundidad, 1); assert.deepEqual(v.filtroNodeTypes, ['AGRUPACION']); assert.deepEqual(v.filtroVinculos, ['COMPONE', 'PRECEDE'])
-  assert.equal(v.direccion, 'sale'); assert.equal(v.incluirRaiz, true); assert.equal(v.limite, LIMITE_VISTA)
+  // 261204-t5k: antes incluirRaiz era true por defecto; ahora false, y `?raiz=1` la vuelve a mostrar.
+  assert.equal(v.direccion, 'sale'); assert.equal(v.incluirRaiz, false); assert.equal(v.limite, LIMITE_VISTA)
+  assert.equal(vistaDe(E({ raiz: true }), 'r', 'ENTIDAD', true).incluirRaiz, true)
   assert.equal(v.vinculosEntreAgrupaciones, true); assert.equal(v.vinculosVirtuales, true)
   // `?prof` explícito, o sin áreas, da la Vista general; `?puentes=0` apaga los dos campos virtuales.
   assert.deepEqual(vistaDe(E({ prof: 2 }), 'r', 'ENTIDAD', true), vistaDe(E({ prof: 2 }), 'r', 'ENTIDAD'))
@@ -120,13 +122,18 @@ const ady = construirAdyacencia(topo)
 // Igual que subgrafoDe: la Vista de entrada depende de si la entidad tiene áreas (D-24).
 const redDe = (id: string) => { const t = ady.nodos.get(id)!.nodeType; return resolverVista(ady, vistaDe(E(), id, t, agrupadoresDe(ady, id).length > 0, obrasDe(ady, id).length > 0)) }
 
-test('fixture: Tropical entra con la raíz y sus 6 áreas, unidas por un solo vínculo virtual derivado (D-24)', () => {
+test('fixture: Tropical entra con sus 6 áreas, sin la raíz y unidas todas con todas (D-24, enmendada 261204-t5k)', () => {
   const { nodos, vinculos } = redDe('tp')
-  assert.deepEqual(nodos.map((n) => n.id).sort(), ['area-audiovisuales', 'area-concepto', 'area-editorial', 'area-laboratorios', 'area-obras', 'area-tecnologia', 'tp'])
-  assert.equal(vinculos.filter((l) => l.tipoVinculo === 'COMPONE' && !l.virtual).length, 6)
-  const virtuales = vinculos.filter((l) => l.virtual)
-  assert.deepEqual(virtuales.map((l) => l.id), ['entre:area-editorial|area-obras'])
-  assert.match(virtuales[0].rol!, /^Vinculadas por (Libro uno y Espora|Espora y Libro uno)$/)
+  const areas = ['area-audiovisuales', 'area-concepto', 'area-editorial', 'area-laboratorios', 'area-obras', 'area-tecnologia']
+  // 261204-t5k: antes eran 7 nodos (con `tp`) y 1 virtual derivado; ahora 6 nodos y los 15 pares.
+  assert.deepEqual(nodos.map((n) => n.id).sort(), areas)
+  const pares = areas.flatMap((a, i) => areas.slice(i + 1).map((b) => `entre:${a}|${b}`))
+  assert.deepEqual(vinculos.filter((l) => l.virtual).map((l) => l.id).sort(), pares)
+  // Los 6 COMPONE desde `tp` siguen en `vinculos` (contrato de resolverVista), pero ninguno es dibujable: `tp` no está.
+  const compone = vinculos.filter((l) => l.tipoVinculo === 'COMPONE' && !l.virtual)
+  assert.equal(compone.length, 6)
+  assert.ok(compone.every((l) => !nodos.some((n) => n.id === l.origen)))
+  assert.ok(resolverVista(ady, vistaDe(E({ raiz: true }), 'tp', 'ENTIDAD', true)).nodos.some((n) => n.id === 'tp'))
 })
 test('fixture: una entidad sin áreas entra con la raíz y sus obras, sin otra ENTIDAD; sin obras ni eventos, a la Vista general (D-45)', () => {
   const r = redDe('creadxr-ana')
@@ -186,9 +193,9 @@ test('subgrafoDe: lo guardado se conserva al enfocar otra cosa (Atrás)', () => 
   const r = sd({ enfocado: 'nudo', red: 'obras' }, ['creadxr-ana'])
   assert.equal(r.sub.nodos.length, 6); assert.ok(ids(r).includes('creadxr-ana'))
 })
-test('subgrafoDe: Tropical entra con 7 nodos y `?prof=2` da la red general con creadxrs (D-24)', () => {
+test('subgrafoDe: Tropical entra con 6 nodos (261204-t5k: antes 7, con la raíz) y `?prof=2` da la red general con creadxrs (D-24)', () => {
   const r = sd({ enfocado: 'tropical-poncho', red: 'tropical-poncho' })
-  assert.equal(r.sub.nodos.length, 7); assert.deepEqual(r.sumados, [])
+  assert.equal(r.sub.nodos.length, 6); assert.deepEqual(r.sumados, [])
   assert.ok(ids(sd({ enfocado: 'tropical-poncho', red: 'tropical-poncho', prof: 2 })).includes('creadxr-ana'))
 })
 test('subgrafoDe: enfocar algo visible solo cambia el foco (G-05)', () => {

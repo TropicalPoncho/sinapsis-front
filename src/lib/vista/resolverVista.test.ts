@@ -263,7 +263,7 @@ describe('resolverVista', () => {
   })
 })
 
-// D-24: vínculos virtuales entre agrupaciones (áreas), derivados de sus miembros.
+// D-24 (enmendada 261204-t5k): vínculos virtuales entre agrupaciones (áreas), todas con todas.
 describe('vinculosEntreAgrupaciones', () => {
   const nd = (id: string, nodeType: NodoGrafo['nodeType']): NodoGrafo => ({ id, nodeType, subtipo: 's', label: id, vizParams: vp, isStub: false })
   const ln = (id: string, origen: string, destino: string, tipoVinculo: VinculoGrafo['tipoVinculo']): VinculoGrafo => ({ id, origen, destino, tipoVinculo })
@@ -282,19 +282,20 @@ describe('vinculosEntreAgrupaciones', () => {
   })
   const resolver = (vinculos: VinculoGrafo[], v: Vista) => resolverVista(construirAdyacencia({ nodos: nodosA, vinculos }), v)
 
-  test('une las áreas por vínculo entre miembros y por miembro compartido, sin repetidos ni colaboradores', () => {
+  test('une todas las áreas con todas, sin condición: D entra aunque no comparta miembros (261204-t5k)', () => {
     const sub = resolver(base, vistaAreas())
     assert.deepEqual(sub.nodos.map((n) => n.id).sort(), ['A', 'B', 'C', 'D', 'ent'])
     const virtuales = sub.vinculos.filter((l) => l.virtual)
-    assert.deepEqual(virtuales.map((l) => l.id).sort(), ['entre:A|B', 'entre:A|C'])
-    assert.match(virtuales.find((l) => l.id === 'entre:A|B')!.rol!, /^Vinculadas por /)
-    assert.match(virtuales.find((l) => l.id === 'entre:A|C')!.rol!, /^Comparten mAC/)
-    for (const l of virtuales) {
-      assert.equal(l.tipoVinculo, 'COLABORO_EN'); assert.ok(l.origen < l.destino); assert.ok(l.rol!.length <= 60)
-      assert.ok(l.origen !== 'D' && l.destino !== 'D', 'un colaborador compartido no une áreas')
-    }
+    // 261204-t5k: antes solo entre:A|B y entre:A|C (derivados de los miembros); ahora los 6 pares, sin `rol`.
+    assert.deepEqual(virtuales.map((l) => l.id).sort(), ['entre:A|B', 'entre:A|C', 'entre:A|D', 'entre:B|C', 'entre:B|D', 'entre:C|D'])
+    for (const l of virtuales) { assert.equal(l.tipoVinculo, 'COLABORO_EN'); assert.ok(l.origen < l.destino); assert.equal(l.rol, undefined) }
   })
-  test('un vínculo real entre las áreas reemplaza al derivado', () => {
+  test('con la raíz afuera los virtuales unen igual a las áreas y la raíz no está en nodos (261204-t5k)', () => {
+    const sub = resolver(base, vistaAreas({ incluirRaiz: false }))
+    assert.deepEqual(sub.nodos.map((n) => n.id).sort(), ['A', 'B', 'C', 'D'])
+    assert.equal(sub.vinculos.filter((l) => l.virtual && l.id.startsWith('entre:')).length, 6)
+  })
+  test('un vínculo real entre las áreas reemplaza al virtual', () => {
     const sub = resolver([...base, ln('r', 'A', 'B', 'PRECEDE')], vistaAreas())
     assert.ok(sub.vinculos.some((l) => l.id === 'r'))
     assert.ok(!sub.vinculos.some((l) => l.id === 'entre:A|B'))

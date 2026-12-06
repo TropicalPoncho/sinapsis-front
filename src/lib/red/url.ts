@@ -44,8 +44,9 @@ export const profDefecto = (tipo?: NodeType): number => (tipo === 'ENTIDAD' ? 2 
 // personas; a lxs colaboradorxs se llega entrando a un evento o una obra, por los créditos, o con `?prof`.
 // ENTIDAD sin áreas ni obras ni eventos, o con `?prof`: la Vista general, con quién hizo cosas. Los eventos y obras que conectan
 // a esa gente quedan afuera por tipo y el puente virtual une a la entidad con sus colaboradores.
-// ENTIDAD con áreas (D-24, G-08): entra como la raíz y sus áreas, unidas por vínculos virtuales derivados de sus miembros;
-// a lxs colaboradorxs se llega entrando a un área o con `?prof`.
+// ENTIDAD con áreas (D-24, G-08; enmendada 2026-12-04, 261204-t5k): entra con sus áreas, SIN dibujar la raíz (`?raiz=1` la muestra), unidas
+// todas con todas por vínculos virtuales; a lxs colaboradorxs se llega entrando a un área o con `?prof`. El título y la cámara no necesitan
+// la raíz en la escena: el título sale de `ady` (Overlay, `redNodo` y `entidadId`) y entrar encuadra la red entera sin foco (`entrado`).
 const VINCULOS_AL_ENTRAR: TipoVinculo[] = ['COMPONE', 'PRECEDE']
 const soloComponeAlEntrar = (tipo: NodeType | undefined) => tipo === 'AGRUPACION'
 const TIPOS_AL_ENTRAR_ENTIDAD: NodeType[] = ['ENTIDAD', 'AGRUPACION']
@@ -96,6 +97,7 @@ export const claveEstado = (e: EstadoRed): string => claveVista(e) + '|' + (e.en
 // Por defecto, entrar a una AGRUPACION no muestra el contenedor: estás "adentro", verlo flotando
 // junto a sus propios miembros no aporta. Una ENTIDAD sigue viéndose (D-11, el resto de vistaDe).
 // `raiz` en la URL pisa el default en cualquier sentido — la Vista queda del todo configurable.
+// Excepción en `vistaDe`: una ENTIDAD con áreas tampoco se ve a sí misma por defecto (D-24 enmendada).
 const incluirRaizDefecto = (tipoRed: NodeType | undefined) => tipoRed !== 'AGRUPACION'
 
 export const vistaDe = (e: EstadoRed, redId: string | null, tipoRed?: NodeType, conAreas = false, conObras = false): Vista => {
@@ -113,8 +115,9 @@ export const vistaDe = (e: EstadoRed, redId: string | null, tipoRed?: NodeType, 
     vinculosVirtuales: e.puentes ?? true,
   }
   if (tipoRed !== 'ENTIDAD' || e.prof !== null) return vista // `?prof` explícito da la Vista general de arriba
-  // D-24 (G-08): una entidad con áreas entra como la raíz y sus áreas, unidas por lo que comparten sus miembros.
-  if (conAreas) return { ...vista, profundidad: 1, filtroNodeTypes: ['AGRUPACION'], filtroVinculos: VINCULOS_AL_ENTRAR, direccion: 'sale', vinculosEntreAgrupaciones: e.puentes ?? true }
+  // D-24 (G-08, enmendada 2026-12-04): una entidad con áreas entra con sus áreas, unidas todas con todas, y sin dibujar la raíz
+  // (`?raiz=1` la muestra). Los COMPONE hacia la raíz ausente los descarta el adaptador del motor.
+  if (conAreas) return { ...vista, profundidad: 1, filtroNodeTypes: ['AGRUPACION'], filtroVinculos: VINCULOS_AL_ENTRAR, direccion: 'sale', incluirRaiz: e.raiz ?? false, vinculosEntreAgrupaciones: e.puentes ?? true }
   // D-45: sin áreas y con obras o eventos, entra con lo que hizo. Con más de LIMITE_VISTA corta el peso de `resolverVista`, no la fecha.
   // ponytail: puentes apagados por defecto (`puentesDe` uniría eventos entre sí a través de quien los produjo y vuelve el bardo; `?puentes=1`
   // los prende); salida del tope: un orden por fecha o paginar por secciones.
