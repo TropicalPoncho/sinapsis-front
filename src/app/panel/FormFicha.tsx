@@ -7,7 +7,7 @@ import type { BloqueDef } from '../../lib/red/detalle'
 import { ALGORITMOS } from '../../lib/crecimiento/config'
 import { guardarCrecimiento, guardarFicha } from './acciones'
 import type { Estado } from './acciones'
-import { CAMPO, ETIQUETA } from './FormNodo'
+import { BOTON, CAMPO, ETIQUETA } from './estilos'
 
 const TOPE = { galeria: 12, enlaces: 10 } as const
 type Fila = Record<string, unknown>
@@ -29,7 +29,7 @@ function camposDe(esquema: BloqueDef[], contenido: Record<string, unknown>, entr
 function Guardar({ estado, pendiente }: { estado: Estado; pendiente: boolean }) {
   return (
     <div className="flex items-center gap-3">
-      <button type="submit" disabled={pendiente} className="rounded bg-white px-4 py-2 text-black disabled:opacity-50">
+      <button type="submit" disabled={pendiente} className={BOTON}>
         {pendiente ? 'Guardando…' : 'Guardar'}
       </button>
       <p aria-live="polite" className="text-sm text-white/80">{estado?.error ?? (estado?.ok ? 'Guardado' : '')}</p>

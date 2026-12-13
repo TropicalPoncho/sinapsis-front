@@ -2,14 +2,13 @@
 // Editor de un nodo que controlás (AUTH-04, OBRA-01). El node_type se muestra pero no se edita (Decisión 1 de 04.2-04).
 import { useActionState, useState } from 'react'
 import { borrarNodo, crearNodo, guardarNodo, renombrarSlug } from './acciones'
+import { BOTON, CAMPO, ETIQUETA } from './estilos'
 
 export type NodoEditable = {
   id: string; version: string; nodeType: string; label: string; descripcion: string; subtipo: string; fecha: string
   disciplina: string; thumb: string; color: string; shape: string
 }
 
-export const CAMPO = 'rounded border border-white/20 bg-black/40 p-2 text-white'
-export const ETIQUETA = 'flex flex-col gap-1 text-sm text-white/70'
 
 export default function FormNodo({ nodo, subtipos, shapes, puedeBorrar, deRed }: {
   nodo: NodoEditable; subtipos: { codigo: string; label: string }[]; shapes: string[]; puedeBorrar: boolean; deRed: boolean
@@ -24,7 +23,6 @@ export default function FormNodo({ nodo, subtipos, shapes, puedeBorrar, deRed }:
     <form action={accion} className="flex flex-col gap-3">
       <input type="hidden" name="nodoId" value={nodo.id} />
       <input type="hidden" name="version" value={nodo.version} />
-      <p className="text-sm text-white/70">Tipo: {nodo.nodeType}</p>
       <label className={ETIQUETA}>Nombre
         <input name="label" required defaultValue={v('label')} className={CAMPO} />
       </label>
@@ -56,7 +54,7 @@ export default function FormNodo({ nodo, subtipos, shapes, puedeBorrar, deRed }:
         </label>
       </div>
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={pendiente} className="rounded bg-white px-4 py-2 text-black disabled:opacity-50">
+        <button type="submit" disabled={pendiente} className={BOTON}>
           {pendiente ? 'Guardando…' : 'Guardar'}
         </button>
         <p aria-live="polite" className="text-sm text-white/80">{estado?.error ?? (estado?.ok ? 'Guardado' : '')}</p>
@@ -132,7 +130,7 @@ export function FormCrear({ subtipos, deRed }: { subtipos: Subtipo[]; deRed: boo
         <input type="checkbox" name="stub" defaultChecked={v('stub') === 'on'} /> Es de otra persona que todavía no tiene cuenta
       </label>
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={pendiente} className="rounded bg-white px-4 py-2 text-black disabled:opacity-50">
+        <button type="submit" disabled={pendiente} className={BOTON}>
           {pendiente ? 'Creando…' : 'Crear'}
         </button>
         <p aria-live="polite" className="text-sm text-white/80">{estado?.error ?? ''}</p>

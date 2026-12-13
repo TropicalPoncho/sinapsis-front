@@ -16,7 +16,10 @@ import Cerrar from './Cerrar'
 import FormNodo, { FormCrear, FormSlug } from './FormNodo'
 import type { Subtipo } from './FormNodo'
 import FormVinculo from './FormVinculo'
-import type { Vinculable } from './FormVinculo'
+import Buscador from './Buscador'
+import { ACCION, FILA, NOMBRE_TIPO, NOMBRE_VINCULO } from './estilos'
+import { POR_PAGINA } from '../../lib/red/busqueda'
+import type { ReactNode } from 'react'
 import { aceptarSolicitud, borrarVinculo, cancelarSolicitud, quitarPermiso, rechazarSolicitud } from './vinculos'
 import { FormCrecimiento, FormFicha } from './FormFicha'
 import { FormInvitacion, FormReclamo } from './FormInvitacion'
@@ -28,203 +31,322 @@ export const dynamic = 'force-dynamic'
 // { ok | error } de las acciones de vinculos.ts sirve a quien las llama directo.
 const enForm = (accion: () => Promise<unknown>) => accion as () => Promise<void>
 
-type Props = { searchParams: Promise<{ nodo?: string; error?: string; desde?: string; enviado?: string }> }
+type Params = {
+  seccion?: string; nodo?: string; solapa?: string; pagina?: string; paginaPedidas?: string; paginaReclamos?: string
+  error?: string; desde?: string; enviado?: string
+}
+type Seccion = 'nodos' | 'solicitudes' | 'invitaciones' | 'admin'
+type ClavePagina = 'pagina' | 'paginaPedidas' | 'paginaReclamos'
+// Todo link del panel conserva la sección y `desde` (el panel ocupa una sola entrada del historial).
+type Href = (cambios: Params) => string
 
-export default async function Panel({ searchParams }: Props) {
-  const { nodo, error, desde, enviado } = await searchParams
+const armarHref = (deRed: boolean): Href => (cambios) => {
+  const q = new URLSearchParams(Object.entries(cambios).filter(([k, v]) => v && k !== 'desde') as [string, string][])
+  if (deRed) q.set('desde', 'red')
+  return `/panel?${q}`
+}
+
+export default async function Panel({ searchParams }: { searchParams: Promise<Params> }) {
+  const params = await searchParams
   const uid = await usuarioId()
-  const deRed = desde === 'red'
+  const deRed = params.desde === 'red'
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 text-white">
-      <main className="mx-auto flex max-w-[660px] flex-col gap-6 px-6 py-10">
-        <header className="flex items-center justify-between">
-          <h1 className="text-2xl">Tu panel</h1>
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-[#0d0d10] text-white [color-scheme:dark] [font-family:Gotham,sans-serif]">
+      {uid ? <ConSesion uid={uid} params={params} deRed={deRed} /> : (
+        <main className="mx-auto flex max-w-[420px] flex-col gap-4 px-6 py-10">
+          <header className="flex items-center justify-between"><h1 className="text-xl">Tu panel</h1><Cerrar desde={deRed} /></header>
+          <p className="text-sm">Desde acá cada creadxr edita los nodos que controla.</p>
+          <Entrar callbackURL="/panel" error={!!params.error} enviado={!!params.enviado} />
+        </main>
+      )}
+    </div>
+  )
+}
+
+type Item = { id: string; label: string; node_type: string }
+type Invitacion = { id: string; nodo: string; rol: string; creada: string; vence: string; estado: string }
+type Reclamo = { id: string; nodo: string; estado: string; fecha: string; pide: string; mensaje: string | null }
+type Solicitud = { id: string; origen: string; destino: string; tipo_vinculo: string; rol: string | null; pidio: string; fecha: string }
+type Pagina<T> = { filas: T[]; total: number; pagina: number }
+
+// Una tanda de POR_PAGINA con el total en la misma consulta. `sql` es un SELECT con su ORDER BY.
+async function paginar<T>(sql: string, valores: unknown[], pedida?: string): Promise<Pagina<T>> {
+  const pagina = Math.max(1, Math.trunc(Number(pedida)) || 1)
+  const { rows } = await pool.query<T & { total: number }>(
+    `SELECT *, count(*) OVER()::int AS total FROM (${sql}) t LIMIT ${POR_PAGINA} OFFSET $${valores.length + 1}`,
+    [...valores, (pagina - 1) * POR_PAGINA],
+  )
+  // Se vació la última página (se revocó o borró lo que había): volver a la primera.
+  if (!rows.length && pagina > 1) return paginar<T>(sql, valores)
+  return { filas: rows, total: rows[0]?.total ?? 0, pagina }
+}
+
+function Lista<T>({ datos, vacio, clave = 'pagina', params, href, children }: {
+  datos: Pagina<T>; vacio: string; clave?: ClavePagina; params: Params; href: Href; children: (x: T) => ReactNode
+}) {
+  if (!datos.total) return <p className="text-sm text-white/60">{vacio}</p>
+  const desde = (datos.pagina - 1) * POR_PAGINA
+  const ir = (n: number, texto: string) => <Link replace href={href({ ...params, [clave]: String(n) })} className={ACCION}>{texto}</Link>
+  return (
+    <div>
+      <ul>{datos.filas.map(children)}</ul>
+      {datos.total > POR_PAGINA && (
+        <nav aria-label="Páginas" className="flex items-center justify-between gap-3 pt-3 text-xs text-white/60">
+          <span>{desde + 1}–{desde + datos.filas.length} de {datos.total}</span>
+          <span className="flex gap-2">
+            {datos.pagina > 1 && ir(datos.pagina - 1, 'Anterior')}
+            {desde + datos.filas.length < datos.total && ir(datos.pagina + 1, 'Siguiente')}
+          </span>
+        </nav>
+      )}
+    </div>
+  )
+}
+
+function Bloque({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2 border-t border-[#26262c] pt-5">
+      <h2 className="text-base">{titulo}</h2>
+      {children}
+    </section>
+  )
+}
+
+async function ConSesion({ uid, params, deRed }: { uid: string; params: Params; deRed: boolean }) {
+  const href = armarHref(deRed)
+  const { rows: u } = await pool.query<{ es_admin: boolean; name: string; email: string }>(
+    'SELECT es_admin, name, email FROM "user" WHERE id = $1', [uid],
+  )
+  const esAdmin = !!u[0]?.es_admin
+  const pedida = params.seccion
+  const seccion: Seccion = pedida === 'solicitudes' || pedida === 'invitaciones' || (pedida === 'admin' && esAdmin) ? pedida : 'nodos'
+
+  // D-56, D-60: pendientes dirigidas a los nodos con cualquier permiso de la persona y, para el admin, a los que no tienen
+  // dueñx. Con el nombre de la cuenta que pidió, nunca el email.
+  const solicitudes = `SELECT s.id, o.label AS origen, d.label AS destino, s.tipo_vinculo, s.rol, u.name AS pidio,
+                              to_char(s.creada_en, 'YYYY-MM-DD') AS fecha, s.creada_en
+                         FROM solicitudes_vinculo s JOIN nodos o ON o.id = s.origen JOIN nodos d ON d.id = s.destino
+                         JOIN "user" u ON u.id = s.pedida_por
+                        WHERE s.estado = 'pendiente' AND o.borrado_en IS NULL AND d.borrado_en IS NULL`
+  const paraMi = `${solicitudes} AND (EXISTS (SELECT 1 FROM permisos p WHERE p.nodo_id = s.para_nodo AND p.usuario_id = $1)
+                      OR ($2 AND NOT EXISTS (SELECT 1 FROM permisos p WHERE p.nodo_id = s.para_nodo AND p.rol = $3)))`
+  const paraMiValores = [uid, esAdmin, DUENX]
+  const { rows: c } = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM (${paraMi}) t`, paraMiValores)
+
+  const item = (destino: Seccion, texto: string) => (
+    <Link replace href={href({ seccion: destino })} aria-current={seccion === destino && !params.nodo ? 'page' : undefined}
+      className={`flex justify-between gap-3 rounded-lg px-3 py-2 text-sm hover:bg-[#222229] ${seccion === destino ? 'bg-[#222229]' : 'text-white/70'}`}>
+      {texto}
+      {destino === 'solicitudes' && c[0].n > 0 && <span className="rounded-full bg-white px-2 text-xs leading-5 text-black">{c[0].n}</span>}
+    </Link>
+  )
+
+  return (
+    <div className="mx-auto flex min-h-full max-w-[940px] flex-col md:flex-row">
+      <aside className="flex flex-col gap-4 border-b border-[#26262c] p-4 md:w-52 md:shrink-0 md:sticky md:top-0 md:h-screen md:border-b-0 md:border-r md:py-8">
+        <div className="flex items-center justify-between gap-3">
+          <p className="min-w-0 truncate text-xs text-white/50">{u[0]?.name || u[0]?.email}</p>
           <Cerrar desde={deRed} />
-        </header>
-        {uid ? <ConSesion uid={uid} nodo={nodo} deRed={deRed} /> : <SinSesion error={!!error} enviado={!!enviado} />}
+        </div>
+        <nav aria-label="Secciones del panel" className="flex flex-wrap gap-1 md:flex-col">
+          {item('nodos', 'Mis nodos')}
+          {item('solicitudes', 'Solicitudes')}
+          {item('invitaciones', 'Invitaciones')}
+          {esAdmin && item('admin', 'Administración')}
+        </nav>
+        <form action={cerrarSesion} className="md:mt-auto">
+          {deRed && <input type="hidden" name="desde" value="red" />}
+          <button type="submit" className="px-3 text-xs text-white/60 underline">Cerrar sesión</button>
+        </form>
+      </aside>
+      <main className="flex min-w-0 max-w-[640px] flex-1 flex-col gap-6 px-5 py-6 md:px-8 md:py-8">
+        {params.nodo === 'nuevo' ? <Nuevo deRed={deRed} href={href} />
+          : params.nodo ? <Editor uid={uid} nodoId={params.nodo} esAdmin={esAdmin} params={{ ...params, seccion }} href={href} deRed={deRed} />
+          : seccion === 'nodos' ? <MisNodos uid={uid} params={params} href={href} />
+          : seccion === 'solicitudes' ? <Solicitudes uid={uid} params={params} href={href} paraMi={paraMi} paraMiValores={paraMiValores} solicitudes={solicitudes} />
+          : seccion === 'invitaciones' ? <Invitaciones uid={uid} params={params} href={href} />
+          : <Administracion params={params} href={href} />}
       </main>
     </div>
   )
 }
 
-function SinSesion({ error, enviado }: { error: boolean; enviado: boolean }) {
-  return (
-    <section className="flex flex-col gap-4">
-      <p>Desde acá cada creadxr edita los nodos que controla.</p>
-      <Entrar callbackURL="/panel" error={error} enviado={enviado} />
-    </section>
-  )
+function filaNodo(href: Href, seccion: Seccion) {
+  return function Fila(n: Item) {
+    return (
+      <li key={n.id}>
+        <Link replace href={href({ seccion, nodo: n.id })} className={`${FILA} hover:bg-[#17171b]`}>
+          <span>{n.label}</span><span className="text-white/50">{NOMBRE_TIPO[n.node_type] ?? n.node_type}</span>
+        </Link>
+      </li>
+    )
+  }
 }
 
-type Item = { id: string; label: string }
-type Invitacion = { id: string; nodo: string; rol: string; creada: string; vence: string; estado: string }
-type Reclamo = { id: string; nodo: string; estado: string; fecha: string; pide: string; mensaje: string | null }
-type Solicitud = { id: string; origen: string; destino: string; tipo_vinculo: string; rol: string | null; pidio: string; fecha: string }
-
-async function ConSesion({ uid, nodo, deRed }: { uid: string; nodo?: string; deRed: boolean }) {
-  const hrefDe = (id: string) => `/panel?nodo=${encodeURIComponent(id)}${deRed ? '&desde=red' : ''}`
-  const lista = (items: Item[]) => (
-    <ul className="flex flex-col gap-1">
-      {items.map((n) => <li key={n.id}><Link replace href={hrefDe(n.id)} className="underline">{n.label}</Link></li>)}
-    </ul>
+async function MisNodos({ uid, params, href }: { uid: string; params: Params; href: Href }) {
+  const nodos = await paginar<Item>(
+    `SELECT n.id, n.label, n.node_type FROM permisos p JOIN nodos n ON n.id = p.nodo_id
+      WHERE p.usuario_id = $1 AND n.borrado_en IS NULL ORDER BY n.label, n.id`,
+    [uid], params.pagina,
   )
-  const [{ rows: nodos }, { rows: u }, { rows: subtipos }] = await Promise.all([
-    pool.query<Item>(
-      `SELECT n.id, n.label FROM permisos p JOIN nodos n ON n.id = p.nodo_id
-        WHERE p.usuario_id = $1 AND n.borrado_en IS NULL ORDER BY n.label`,
-      [uid],
-    ),
-    pool.query<{ es_admin: boolean }>('SELECT es_admin FROM "user" WHERE id = $1', [uid]),
-    pool.query<Subtipo>('SELECT codigo, node_type, label FROM subtipos ORDER BY label'),
-  ])
-  // AUTH-05: lo curado sin dueñx lo edita el admin (autorizar ya lo deja); esta lista es solo cómo llega.
-  const curados = u[0]?.es_admin
-    ? (await pool.query<Item>(
-      `SELECT n.id, n.label FROM nodos n
-        WHERE n.borrado_en IS NULL AND NOT EXISTS (SELECT 1 FROM permisos p WHERE p.nodo_id = n.id AND p.rol = $1)
-        ORDER BY n.label`,
-      [DUENX],
-    )).rows
-    : null
-  // D-56, D-60: pendientes dirigidas a los nodos con cualquier permiso de la persona y, para el admin, a los que no tienen
-  // dueñx. Con el nombre de la cuenta que pidió, nunca el email.
-  const solicitudes = `SELECT s.id, o.label AS origen, d.label AS destino, s.tipo_vinculo, s.rol, u.name AS pidio,
-                              to_char(s.creada_en, 'YYYY-MM-DD') AS fecha
-                         FROM solicitudes_vinculo s JOIN nodos o ON o.id = s.origen JOIN nodos d ON d.id = s.destino
-                         JOIN "user" u ON u.id = s.pedida_por
-                        WHERE s.estado = 'pendiente' AND o.borrado_en IS NULL AND d.borrado_en IS NULL`
-  const [{ rows: paraVos }, { rows: pedidas }] = await Promise.all([
-    pool.query<Solicitud>(
-      `${solicitudes} AND (EXISTS (SELECT 1 FROM permisos p WHERE p.nodo_id = s.para_nodo AND p.usuario_id = $1)
-                      OR ($2 AND NOT EXISTS (SELECT 1 FROM permisos p WHERE p.nodo_id = s.para_nodo AND p.rol = $3)))
-        ORDER BY s.creada_en`,
-      [uid, !!u[0]?.es_admin, DUENX],
-    ),
-    pool.query<Solicitud>(`${solicitudes} AND s.pedida_por = $1 ORDER BY s.creada_en`, [uid]),
-  ])
-  // D-57, D-60: las invitaciones que generó la persona, con el estado calculado en la base (vence_en <= now() es vencida), y sus
-  // reclamos. Para el admin, los reclamos pendientes. Nombre de la cuenta, nunca el email; sin nombre (link por email sin nombre),
-  // un texto fijo.
-  // ponytail: listas completas, sin paginar. Techo: cientos de invitaciones por persona. Salida: LIMIT y "ver más".
-  const reclamos = `SELECT r.id, n.label AS nodo, r.estado, to_char(r.creado_en, 'YYYY-MM-DD') AS fecha,
-                           coalesce(nullif(u.name, ''), '(sin nombre)') AS pide, r.mensaje
-                      FROM reclamos r JOIN nodos n ON n.id = r.nodo_id JOIN "user" u ON u.id = r.usuario_id
-                     WHERE n.borrado_en IS NULL`
-  const [{ rows: invitaciones }, { rows: misReclamos }, { rows: reclamables }, pendientes] = await Promise.all([
-    pool.query<Invitacion>(
-      `SELECT i.id, n.label AS nodo, i.rol, to_char(i.creada_en, 'YYYY-MM-DD') AS creada, to_char(i.vence_en, 'YYYY-MM-DD HH24:MI') AS vence,
-              CASE WHEN i.usada_en IS NOT NULL
-                     THEN 'usada por ' || coalesce(nullif(u.name, ''), '(sin nombre)') || ' el ' || to_char(i.usada_en, 'YYYY-MM-DD')
-                   WHEN i.revocada_en IS NOT NULL THEN 'revocada'
-                   WHEN n.borrado_en IS NOT NULL THEN 'nodo borrado'
-                   WHEN i.vence_en <= now() THEN 'vencida'
-                   ELSE 'vigente' END AS estado
-         FROM invitaciones i JOIN nodos n ON n.id = i.nodo_id LEFT JOIN "user" u ON u.id = i.usada_por
-        WHERE i.creada_por = $1 ORDER BY i.creada_en DESC`,
-      [uid],
-    ),
-    pool.query<Reclamo>(`${reclamos} AND r.usuario_id = $1 ORDER BY r.creado_en DESC`, [uid]),
-    pool.query<Vinculable>('SELECT slug, label, node_type FROM nodos WHERE borrado_en IS NULL ORDER BY label'),
-    u[0]?.es_admin ? pool.query<Reclamo>(`${reclamos} AND r.estado = 'pendiente' ORDER BY r.creado_en`).then((r) => r.rows) : null,
-  ])
-  const enPalabras = (s: Solicitud) => `${s.origen} → ${s.destino} · ${s.tipo_vinculo}${s.rol ? ` (${s.rol})` : ''}`
   return (
     <>
-      <p role="status">Solicitudes pendientes: {paraVos.length}</p>
-      {paraVos.length > 0 && (
-        <section aria-labelledby="para-vos" className="flex flex-col gap-2">
-          <h2 id="para-vos" className="text-lg">Solicitudes para vos</h2>
-          <ul className="flex flex-col gap-2 text-sm">
-            {paraVos.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center gap-3">
-                <span>{enPalabras(s)} — pidió {s.pidio}, {s.fecha}</span>
-                <form action={enForm(aceptarSolicitud.bind(null, s.id))}><button type="submit" className="underline">Aceptar</button></form>
-                <form action={enForm(rechazarSolicitud.bind(null, s.id))}><button type="submit" className="underline">Rechazar</button></form>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {pedidas.length > 0 && (
-        <section aria-labelledby="pediste" className="flex flex-col gap-2">
-          <h2 id="pediste" className="text-lg">Lo que pediste</h2>
-          <ul className="flex flex-col gap-2 text-sm">
-            {pedidas.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center gap-3">
-                <span>{enPalabras(s)} — {s.fecha}</span>
-                <form action={enForm(cancelarSolicitud.bind(null, s.id))}><button type="submit" className="underline">Cancelar</button></form>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <nav aria-label="Tus nodos">
-        {nodos.length === 0 ? <p>Todavía no controlás ningún nodo.</p> : lista(nodos)}
-      </nav>
-      <details>
-        <summary className="cursor-pointer">Crear un nodo</summary>
-        <FormCrear subtipos={subtipos} deRed={deRed} />
-      </details>
-      {curados && (
-        <details>
-          <summary className="cursor-pointer">Nodos sin dueñx ({curados.length})</summary>
-          <nav aria-label="Nodos sin dueñx" className="mt-2">{lista(curados)}</nav>
-        </details>
-      )}
-      {pendientes && (
-        <section aria-labelledby="reclamos-pendientes" className="flex flex-col gap-2">
-          <h2 id="reclamos-pendientes" className="text-lg">Reclamos pendientes: {pendientes.length}</h2>
-          <ul className="flex flex-col gap-2 text-sm">
-            {pendientes.map((r) => (
-              <li key={r.id} className="flex flex-col gap-1">
-                <span>{r.pide} pide {r.nodo} — {r.fecha}</span>
-                {r.mensaje && <q className="text-white/70">{r.mensaje}</q>}
-                <span className="flex gap-3">
-                  <form action={enForm(resolverReclamo.bind(null, r.id, true))}><button type="submit" className="underline">Aprobar</button></form>
-                  <form action={enForm(resolverReclamo.bind(null, r.id, false))}><button type="submit" className="underline">Rechazar</button></form>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {nodo && <Editor uid={uid} nodoId={nodo} esAdmin={!!u[0]?.es_admin} deRed={deRed} />}
-      {invitaciones.length > 0 && (
-        <section aria-labelledby="invitaciones" className="flex flex-col gap-2">
-          <h2 id="invitaciones" className="text-lg">Invitaciones que generaste</h2>
-          <ul className="flex flex-col gap-2 text-sm">
-            {invitaciones.map((i) => (
-              <li key={i.id} className="flex flex-wrap items-center gap-3">
-                <span>{i.nodo} · {i.rol} · creada {i.creada} · vence {i.vence} · {i.estado}</span>
-                {i.estado === 'vigente' && (
-                  <form action={enForm(revocarInvitacion.bind(null, i.id))}><button type="submit" className="underline">Revocar</button></form>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <details>
-        <summary className="cursor-pointer">Pedir el control de un nodo</summary>
-        <div className="mt-2 flex flex-col gap-3">
-          <p className="text-sm text-white/70">Si un nodo es tuyo (o de tu grupo) y nadie lo controla, pedilo: lo revisa el admin.</p>
-          <FormReclamo opciones={reclamables} />
-          {misReclamos.length > 0 && (
-            <ul className="flex flex-col gap-1 text-sm">
-              {misReclamos.map((r) => <li key={r.id}>{r.nodo} · {r.fecha} · {r.estado}</li>)}
-            </ul>
-          )}
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl">Mis nodos</h1>
+          <p className="text-xs text-white/60">Los perfiles, obras y eventos de la red que podés editar. Tu cuenta es privada.</p>
         </div>
-      </details>
-      <form action={cerrarSesion}>
-        {deRed && <input type="hidden" name="desde" value="red" />}
-        <button type="submit" className="underline">Cerrar sesión</button>
-      </form>
+        <Link replace href={href({ seccion: 'nodos', nodo: 'nuevo' })} className={`${ACCION} shrink-0`}>Crear nodo</Link>
+      </header>
+      <Lista datos={nodos} vacio="Todavía no controlás ningún nodo. Creá uno o pedí el control desde Solicitudes." params={params} href={href}>
+        {filaNodo(href, 'nodos')}
+      </Lista>
     </>
   )
 }
 
-async function Editor({ uid, nodoId, esAdmin, deRed }: { uid: string; nodoId: string; esAdmin: boolean; deRed: boolean }) {
+async function Nuevo({ deRed, href }: { deRed: boolean; href: Href }) {
+  const { rows } = await pool.query<Subtipo>('SELECT codigo, node_type, label FROM subtipos ORDER BY label')
+  return (
+    <>
+      <header>
+        <Link replace href={href({ seccion: 'nodos' })} className="text-xs text-white/60 underline">Mis nodos</Link>
+        <h1 className="text-xl">Crear un nodo</h1>
+      </header>
+      <FormCrear subtipos={rows} deRed={deRed} />
+    </>
+  )
+}
+
+const enPalabras = (s: Solicitud) => `${s.origen} → ${s.destino} · ${NOMBRE_VINCULO[s.tipo_vinculo] ?? s.tipo_vinculo}${s.rol ? ` (${s.rol})` : ''}`
+const RECLAMOS = `SELECT r.id, n.label AS nodo, r.estado, to_char(r.creado_en, 'YYYY-MM-DD') AS fecha, r.creado_en,
+                         coalesce(nullif(u.name, ''), '(sin nombre)') AS pide, r.mensaje
+                    FROM reclamos r JOIN nodos n ON n.id = r.nodo_id JOIN "user" u ON u.id = r.usuario_id
+                   WHERE n.borrado_en IS NULL`
+
+async function Solicitudes({ uid, params, href, paraMi, paraMiValores, solicitudes }: {
+  uid: string; params: Params; href: Href; paraMi: string; paraMiValores: unknown[]; solicitudes: string
+}) {
+  const [paraVos, pedidas, misReclamos] = await Promise.all([
+    paginar<Solicitud>(`${paraMi} ORDER BY s.creada_en, s.id`, paraMiValores, params.pagina),
+    paginar<Solicitud>(`${solicitudes} AND s.pedida_por = $1 ORDER BY s.creada_en, s.id`, [uid], params.paginaPedidas),
+    paginar<Reclamo>(`${RECLAMOS} AND r.usuario_id = $1 ORDER BY r.creado_en DESC, r.id`, [uid], params.paginaReclamos),
+  ])
+  return (
+    <>
+      <h1 className="text-xl">Solicitudes</h1>
+      <Bloque titulo="Para vos">
+        <Lista datos={paraVos} vacio="No tenés solicitudes pendientes." params={params} href={href}>
+          {(s) => (
+            <li key={s.id} className={FILA}>
+              <span>{enPalabras(s)}<br /><span className="text-xs text-white/50">Pidió {s.pidio}, {s.fecha}</span></span>
+              <span className="flex gap-2">
+                <form action={enForm(aceptarSolicitud.bind(null, s.id))}><button type="submit" className={ACCION}>Aceptar</button></form>
+                <form action={enForm(rechazarSolicitud.bind(null, s.id))}><button type="submit" className={ACCION}>Rechazar</button></form>
+              </span>
+            </li>
+          )}
+        </Lista>
+      </Bloque>
+      <Bloque titulo="Vínculos que pediste">
+        <Lista datos={pedidas} vacio="No hay ninguno esperando respuesta." clave="paginaPedidas" params={params} href={href}>
+          {(s) => (
+            <li key={s.id} className={FILA}>
+              <span>{enPalabras(s)}<br /><span className="text-xs text-white/50">{s.fecha}</span></span>
+              <form action={enForm(cancelarSolicitud.bind(null, s.id))}><button type="submit" className={ACCION}>Cancelar</button></form>
+            </li>
+          )}
+        </Lista>
+      </Bloque>
+      <Bloque titulo="Pedir el control de un nodo">
+        <p className="text-xs text-white/60">Si un nodo es tuyo (o de tu grupo) y nadie lo controla, pedilo: lo revisa el admin.</p>
+        <FormReclamo />
+        {misReclamos.total > 0 && (
+          <Lista datos={misReclamos} vacio="" clave="paginaReclamos" params={params} href={href}>
+            {(r) => <li key={r.id} className={FILA}><span>{r.nodo} · {r.fecha}</span><span className="text-white/60">{r.estado}</span></li>}
+          </Lista>
+        )}
+      </Bloque>
+    </>
+  )
+}
+
+async function Invitaciones({ uid, params, href }: { uid: string; params: Params; href: Href }) {
+  // D-57, D-60: las que generó la persona, con el estado calculado en la base (vence_en <= now() es vencida).
+  const invitaciones = await paginar<Invitacion>(
+    `SELECT i.id, n.label AS nodo, i.rol, to_char(i.creada_en, 'YYYY-MM-DD') AS creada, to_char(i.vence_en, 'YYYY-MM-DD HH24:MI') AS vence,
+            CASE WHEN i.usada_en IS NOT NULL
+                   THEN 'usada por ' || coalesce(nullif(u.name, ''), '(sin nombre)') || ' el ' || to_char(i.usada_en, 'YYYY-MM-DD')
+                 WHEN i.revocada_en IS NOT NULL THEN 'revocada'
+                 WHEN n.borrado_en IS NOT NULL THEN 'nodo borrado'
+                 WHEN i.vence_en <= now() THEN 'vencida'
+                 ELSE 'vigente' END AS estado
+       FROM invitaciones i JOIN nodos n ON n.id = i.nodo_id LEFT JOIN "user" u ON u.id = i.usada_por
+      WHERE i.creada_por = $1 ORDER BY i.creada_en DESC, i.id`,
+    [uid], params.pagina,
+  )
+  return (
+    <>
+      <header>
+        <h1 className="text-xl">Invitaciones</h1>
+        <p className="text-xs text-white/60">Para invitar a alguien, entrá a un nodo y andá a Acceso.</p>
+      </header>
+      <Lista datos={invitaciones} vacio="Todavía no generaste ninguna invitación." params={params} href={href}>
+        {(i) => (
+          <li key={i.id} className={FILA}>
+            <span>{i.nodo} · {i.rol}<br /><span className="text-xs text-white/50">creada {i.creada} · vence {i.vence} · {i.estado}</span></span>
+            {i.estado === 'vigente' && (
+              <form action={enForm(revocarInvitacion.bind(null, i.id))}><button type="submit" className={ACCION}>Revocar</button></form>
+            )}
+          </li>
+        )}
+      </Lista>
+    </>
+  )
+}
+
+async function Administracion({ params, href }: { params: Params; href: Href }) {
+  // AUTH-05: lo curado sin dueñx lo edita el admin (autorizar ya lo deja); esta lista es solo cómo llega.
+  const [reclamos, curados] = await Promise.all([
+    paginar<Reclamo>(`${RECLAMOS} AND r.estado = 'pendiente' ORDER BY r.creado_en, r.id`, [], params.paginaReclamos),
+    paginar<Item>(
+      `SELECT n.id, n.label, n.node_type FROM nodos n
+        WHERE n.borrado_en IS NULL AND NOT EXISTS (SELECT 1 FROM permisos p WHERE p.nodo_id = n.id AND p.rol = $1)
+        ORDER BY n.label, n.id`,
+      [DUENX], params.pagina,
+    ),
+  ])
+  return (
+    <>
+      <h1 className="text-xl">Administración</h1>
+      <Bloque titulo={`Reclamos pendientes (${reclamos.total})`}>
+        <Lista datos={reclamos} vacio="No hay reclamos." clave="paginaReclamos" params={params} href={href}>
+          {(r) => (
+            <li key={r.id} className={FILA}>
+              <span>{r.pide} pide {r.nodo}<br /><span className="text-xs text-white/50">{r.fecha}</span>
+                {r.mensaje && <><br /><q className="text-xs text-white/70">{r.mensaje}</q></>}
+              </span>
+              <span className="flex gap-2">
+                <form action={enForm(resolverReclamo.bind(null, r.id, true))}><button type="submit" className={ACCION}>Aprobar</button></form>
+                <form action={enForm(resolverReclamo.bind(null, r.id, false))}><button type="submit" className={ACCION}>Rechazar</button></form>
+              </span>
+            </li>
+          )}
+        </Lista>
+      </Bloque>
+      <Bloque titulo={`Nodos sin dueñx (${curados.total})`}>
+        <Buscador etiqueta="Ir a cualquier nodo" irA={href({ seccion: 'admin' })} />
+        <Lista datos={curados} vacio="Todos los nodos tienen dueñx." params={params} href={href}>
+          {filaNodo(href, 'admin')}
+        </Lista>
+      </Bloque>
+    </>
+  )
+}
+
+async function Editor({ uid, nodoId, esAdmin, params, href, deRed }: {
+  uid: string; nodoId: string; esAdmin: boolean; params: Params; href: Href; deRed: boolean
+}) {
   if (!ID.test(nodoId) || !(await autorizar(pool, uid, nodoId, 'editar'))) return <p role="alert">No tenés permiso sobre este nodo</p>
   const { rows } = await pool.query<{
     id: string; node_type: string; label: string; slug: string; descripcion_breve: string | null; subtipo: string; fecha: string | null
@@ -242,16 +364,13 @@ async function Editor({ uid, nodoId, esAdmin, deRed }: { uid: string; nodoId: st
     'SELECT codigo, label FROM subtipos WHERE node_type = $1 ORDER BY label', [n.node_type],
   )
   // Los vínculos vivos del nodo en los dos sentidos, con la contraparte viva (borrarNodo borra los suyos en la misma transacción).
-  const [{ rows: vinculos }, { rows: vinculables }] = await Promise.all([
-    pool.query<{ id: string; tipo_vinculo: string; rol: string | null; desde: string | null; hasta: string | null; sale: boolean; otro: string }>(
-      `SELECT v.id, v.tipo_vinculo, v.rol, v.desde, v.hasta, v.origen = $1 AS sale, o.label AS otro
-         FROM vinculos v JOIN nodos o ON o.id = CASE WHEN v.origen = $1 THEN v.destino ELSE v.origen END
-        WHERE (v.origen = $1 OR v.destino = $1) AND v.borrado_en IS NULL AND o.borrado_en IS NULL
-        ORDER BY v.tipo_vinculo, o.label`,
-      [n.id],
-    ),
-    pool.query<Vinculable>('SELECT slug, label, node_type FROM nodos WHERE borrado_en IS NULL AND id <> $1 ORDER BY label', [n.id]),
-  ])
+  const vinculos = await paginar<{ id: string; tipo_vinculo: string; rol: string | null; desde: string | null; hasta: string | null; sale: boolean; otro: string }>(
+    `SELECT v.id, v.tipo_vinculo, v.rol, v.desde, v.hasta, v.origen = $1 AS sale, o.label AS otro
+       FROM vinculos v JOIN nodos o ON o.id = CASE WHEN v.origen = $1 THEN v.destino ELSE v.origen END
+      WHERE (v.origen = $1 OR v.destino = $1) AND v.borrado_en IS NULL AND o.borrado_en IS NULL
+      ORDER BY v.tipo_vinculo, o.label, v.id`,
+    [n.id], params.pagina,
+  )
   // Quién puede editar, solo para quien puede otorgar (dueñx o admin). Nombre de la cuenta, nunca el email (D-60).
   const quienes = (await autorizar(pool, uid, n.id, 'otorgar'))
     ? (await pool.query<{ usuario_id: string; name: string; rol: string }>(
@@ -269,63 +388,96 @@ async function Editor({ uid, nodoId, esAdmin, deRed }: { uid: string; nodoId: st
   const raices = crecimiento
     ? (await pool.query<{ id: string; label: string }>('SELECT id, label FROM nodos WHERE id = ANY($1)', [crecimiento.raices.map((r) => r.id)])).rows
     : []
+  // Una solapa a la vez. Un área es una neurona navegable, no contenido: no tiene ficha (misma regla que el import).
+  const solapas = [
+    ['perfil', 'Perfil'],
+    ...(n.node_type !== 'AGRUPACION' ? [['ficha', 'Ficha']] : []),
+    ['vinculos', 'Vínculos'],
+    ...(puedeInvitar || quienes ? [['acceso', 'Acceso']] : []),
+  ]
+  const solapa = solapas.find(([s]) => s === params.solapa)?.[0] ?? 'perfil'
+  const seccion = params.seccion
   return (
-    <div key={n.id} className="flex flex-col gap-8">
-      <FormNodo subtipos={subtipos} shapes={[...SHAPES_VALIDAS]} puedeBorrar={puedeBorrar} deRed={deRed} nodo={{
-        id: n.id, version, nodeType: n.node_type, label: n.label, descripcion: n.descripcion_breve ?? '',
-        subtipo: n.subtipo, fecha: n.fecha ?? '', disciplina: n.disciplina ?? '', thumb: n.thumb ?? '',
-        color: n.color ?? '#ffffff', shape: n.shape ?? '',
-      }} />
-      <FormSlug nodo={{ id: n.id, version, slug: n.slug }} />
-      {/* Un área es una neurona navegable, no contenido: no tiene ficha (misma regla que el import). */}
-      {n.node_type !== 'AGRUPACION' && (
-        <FormFicha nodo={{ id: n.id, version, nodeType: n.node_type }}
-          esquema={esquemaDeFicha(ficha, esquemaDe(bloquesJson as Record<string, BloqueDef[]>, n.node_type, n.subtipo))}
-          contenido={obj(ficha.contenido)} entradas={obj(ficha.entradas)} horario={ficha.horario} />
+    <div key={n.id} className="flex flex-col gap-5">
+      <header>
+        <Link replace href={href({ seccion })} className="text-xs text-white/60 underline">
+          {seccion === 'admin' ? 'Administración' : 'Mis nodos'}
+        </Link>
+        <h1 className="text-xl">{n.label}</h1>
+        <p className="text-xs text-white/60">{NOMBRE_TIPO[n.node_type]} · @{n.slug}</p>
+      </header>
+      <nav aria-label="Partes del nodo" className="flex gap-1 border-b border-[#26262c] pb-2">
+        {solapas.map(([s, texto]) => (
+          <Link key={s} replace href={href({ seccion, nodo: n.id, solapa: s })} aria-current={s === solapa ? 'page' : undefined}
+            className={`rounded-lg px-3 py-1 text-sm hover:bg-[#222229] ${s === solapa ? 'bg-[#222229]' : 'text-white/60'}`}>{texto}</Link>
+        ))}
+      </nav>
+      {solapa === 'perfil' && (
+        <>
+          <FormNodo subtipos={subtipos} shapes={[...SHAPES_VALIDAS]} puedeBorrar={puedeBorrar} deRed={deRed} nodo={{
+            id: n.id, version, nodeType: n.node_type, label: n.label, descripcion: n.descripcion_breve ?? '',
+            subtipo: n.subtipo, fecha: n.fecha ?? '', disciplina: n.disciplina ?? '', thumb: n.thumb ?? '',
+            color: n.color ?? '#ffffff', shape: n.shape ?? '',
+          }} />
+          <Bloque titulo="Dirección del nodo"><FormSlug nodo={{ id: n.id, version, slug: n.slug }} /></Bloque>
+        </>
       )}
-      {crecimiento && (
-        <FormCrecimiento nodo={{ id: n.id, version }} config={crecimiento}
-          raices={crecimiento.raices.map((r) => raices.find((x) => x.id === r.id)?.label ?? r.id)} />
+      {solapa === 'ficha' && (
+        <>
+          <FormFicha nodo={{ id: n.id, version, nodeType: n.node_type }}
+            esquema={esquemaDeFicha(ficha, esquemaDe(bloquesJson as Record<string, BloqueDef[]>, n.node_type, n.subtipo))}
+            contenido={obj(ficha.contenido)} entradas={obj(ficha.entradas)} horario={ficha.horario} />
+          {crecimiento && (
+            <Bloque titulo="Crecimiento">
+              <FormCrecimiento nodo={{ id: n.id, version }} config={crecimiento}
+                raices={crecimiento.raices.map((r) => raices.find((x) => x.id === r.id)?.label ?? r.id)} />
+            </Bloque>
+          )}
+        </>
       )}
-      <section aria-labelledby="vinculos" className="flex flex-col gap-3">
-        <h2 id="vinculos" className="text-lg">Vínculos</h2>
-        {vinculos.length === 0 ? <p className="text-sm text-white/70">Todavía no tiene vínculos.</p> : (
-          <ul className="flex flex-col gap-2 text-sm">
-            {vinculos.map((v) => (
-              <li key={v.id} className="flex items-center justify-between gap-3">
+      {solapa === 'vinculos' && (
+        <>
+          <Lista datos={vinculos} vacio="Todavía no tiene vínculos." params={params} href={href}>
+            {(v) => (
+              <li key={v.id} className={FILA}>
                 <span>
-                  {v.sale ? `${n.label} → ${v.otro}` : `${v.otro} → ${n.label}`} · {v.tipo_vinculo}{v.rol && ` (${v.rol})`}
-                  {(v.desde || v.hasta) && ` · ${v.desde ?? '…'}–${v.hasta ?? 'hoy'}`}
+                  {v.sale ? `${n.label} → ${v.otro}` : `${v.otro} → ${n.label}`}<br />
+                  <span className="text-xs text-white/50">
+                    {NOMBRE_VINCULO[v.tipo_vinculo] ?? v.tipo_vinculo}{v.rol && ` (${v.rol})`}{(v.desde || v.hasta) && ` · ${v.desde ?? '…'}–${v.hasta ?? 'hoy'}`}
+                  </span>
                 </span>
-                <form action={enForm(borrarVinculo.bind(null, v.id))}><button type="submit" className="underline">Borrar</button></form>
+                <form action={enForm(borrarVinculo.bind(null, v.id))}><button type="submit" className={ACCION}>Borrar</button></form>
               </li>
-            ))}
-          </ul>
-        )}
-        <FormVinculo nodoId={n.id} opciones={vinculables} />
-      </section>
-      {puedeInvitar && (
-        <section aria-labelledby="invitar" className="flex flex-col gap-2">
-          <h2 id="invitar" className="text-lg">Invitar a alguien a este nodo</h2>
-          <p className="text-sm text-white/70">Un link de un solo uso. Mandalo por donde quieras; quien lo abra entra y queda con el rol que elijas.</p>
-          <FormInvitacion nodoId={n.id} />
-        </section>
+            )}
+          </Lista>
+          <Bloque titulo="Agregar vínculo"><FormVinculo nodoId={n.id} /></Bloque>
+        </>
       )}
-      {quienes && (
-        <section aria-labelledby="quienes" className="flex flex-col gap-2">
-          <h2 id="quienes" className="text-lg">Quién puede editar</h2>
-          <ul className="flex flex-col gap-2 text-sm">
-            {quienes.map((p) => (
-              <li key={p.usuario_id} className="flex items-center justify-between gap-3">
-                <span>{p.name} · {p.rol}</span>
-                {/* Decisión 3 de 04.2-05: dueñx quita editorx; un dueñx solo lo saca el admin. La acción lo vuelve a verificar. */}
-                {(p.rol === EDITORX || esAdmin) && (
-                  <form action={enForm(quitarPermiso.bind(null, n.id, p.usuario_id))}><button type="submit" className="underline">Quitar</button></form>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
+      {solapa === 'acceso' && (
+        <>
+          {quienes && (
+            <Bloque titulo="Quién puede editar">
+              {/* ponytail: sin paginar; son las cuentas con permiso sobre un solo nodo. Techo: decenas. Salida: paginar(). */}
+              <ul>
+                {quienes.map((p) => (
+                  <li key={p.usuario_id} className={FILA}>
+                    <span>{p.name} · {p.rol}</span>
+                    {/* Decisión 3 de 04.2-05: dueñx quita editorx; un dueñx solo lo saca el admin. La acción lo vuelve a verificar. */}
+                    {(p.rol === EDITORX || esAdmin) && (
+                      <form action={enForm(quitarPermiso.bind(null, n.id, p.usuario_id))}><button type="submit" className={ACCION}>Quitar</button></form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Bloque>
+          )}
+          {puedeInvitar && (
+            <Bloque titulo="Invitar a alguien">
+              <p className="text-xs text-white/60">Un link de un solo uso. Mandalo por donde quieras; quien lo abra entra y queda con el rol que elijas.</p>
+              <FormInvitacion nodoId={n.id} />
+            </Bloque>
+          )}
+        </>
       )}
     </div>
   )

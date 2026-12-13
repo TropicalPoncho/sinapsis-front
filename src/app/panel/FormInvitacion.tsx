@@ -3,10 +3,8 @@
 // una vez y, al recargar, desaparece (en la base solo está su hash).
 import { useActionState, useRef, useState } from 'react'
 import { crearInvitacion, pedirReclamo } from './invitaciones'
-import { CAMPO, ETIQUETA } from './FormNodo'
-import type { Vinculable } from './FormVinculo'
-
-const BOTON = 'rounded bg-white px-4 py-2 text-black disabled:opacity-50'
+import { BOTON, CAMPO, ETIQUETA } from './estilos'
+import Buscador from './Buscador'
 
 export function FormInvitacion({ nodoId }: { nodoId: string }) {
   const [estado, accion, pendiente] = useActionState(crearInvitacion, null)
@@ -44,17 +42,12 @@ export function FormInvitacion({ nodoId }: { nodoId: string }) {
   )
 }
 
-export function FormReclamo({ opciones }: { opciones: Vinculable[] }) {
+export function FormReclamo() {
   const [estado, accion, pendiente] = useActionState(pedirReclamo, null)
   const v = (k: string) => estado?.campos?.[k] ?? ''
   return (
     <form action={accion} className="flex flex-col gap-3">
-      <label className={ETIQUETA}>Nodo (su nickname)
-        <input name="nodo" required list="nodos-reclamables" defaultValue={v('nodo')} className={CAMPO} />
-      </label>
-      <datalist id="nodos-reclamables">
-        {opciones.map((o) => <option key={o.slug} value={o.slug}>{`${o.label} (${o.node_type})`}</option>)}
-      </datalist>
+      <Buscador etiqueta="Nodo" name="nodo" inicial={v('nodo')} />
       <label className={ETIQUETA}>Mensaje para el admin (opcional)
         <textarea name="mensaje" maxLength={500} rows={3} defaultValue={v('mensaje')} className={CAMPO} />
       </label>
