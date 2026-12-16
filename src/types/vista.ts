@@ -65,12 +65,16 @@ export interface Vista {
   // entrar en el recorte) y conectaba a dos nodos que sí quedaron, se agrega un vínculo puente
   // entre esos dos (D-puentes). Sin esto, ese camino se pierde entero y los dos quedan sueltos.
   vinculosVirtuales: boolean
-  // true = las agrupaciones visibles (áreas) se unen con un vínculo virtual cuando sus miembros se tocan
-  // (D-24). Miembro = destino de un COMPONE que sale de la agrupación, un nivel. Vínculo = cualquier
-  // vínculo real entre miembros de dos agrupaciones, o un miembro compartido. Solo entre agrupaciones
-  // visibles; un par ya unido por un vínculo real dibujado no recibe el virtual. Nunca se persiste.
+  // true = las agrupaciones visibles (áreas) se unen TODAS CON TODAS con un vínculo virtual, sin condición (D-24, enmendada el
+  // 2026-12-04). Solo entre agrupaciones visibles; un par ya unido por un vínculo real dibujado no recibe el virtual. Nunca se persiste.
   // Opcional: ausente = apagado, así las Vistas que no lo piden no cambian.
   vinculosEntreAgrupaciones?: boolean
+  // true = un área (AGRUPACION que una ENTIDAD COMPONE) entra a la Vista solo si la raíz es una de sus dueñas o el área misma (D-24, enmendada
+  // el 2026-12-04, pedido del dueño: "las áreas son internas de tp, no tienen que verse en la red general"). Regla por estructura, sin ids ni
+  // nombres (`duenasDe`). Se aplica en el filtro final de visibles, como el de tipo: el área sale de `nodos` pero sigue sirviendo de puente.
+  // En la Vista global no entra ninguna. "Interna" no es privada: sigue en el dump de topología y se abre por URL directa.
+  // Opcional: ausente = apagado, así las Vistas que no lo piden no cambian.
+  areasInternas?: boolean
 }
 
 export interface NodoGrafo {
