@@ -9,6 +9,7 @@ import { ID, pool, transaccion } from '../../lib/db'
 import { autorizar, DUENX, EDITORX } from '../../lib/cuentas/autorizar'
 import { hashToken, nuevoToken } from '../../lib/cuentas/invitacion'
 import { HTML } from '../../lib/red/detalle'
+import { invitacionDias } from '../../lib/cuentas/ajustes'
 
 export type EstadoInvitacion = { ok?: true; url?: string; error?: string } | null
 export type EstadoReclamo = { ok?: string; error?: string; campos?: Record<string, string> } | null
@@ -31,8 +32,8 @@ export async function crearInvitacion(_prev: EstadoInvitacion, formData: FormDat
     const url = new URL('/invitacion/' + token, process.env.BETTER_AUTH_URL).toString() // antes del INSERT: sin URL, no queda fila
     const { rowCount } = await pool.query(
       `INSERT INTO invitaciones (token_hash, nodo_id, rol, creada_por, vence_en)
-       SELECT $1, id, $3, $4, now() + interval '7 days' FROM nodos WHERE id = $2 AND borrado_en IS NULL`,
-      [hashToken(token), nodoId, rol, uid],
+       SELECT $1, id, $3, $4, now() + make_interval(days => $5::int) FROM nodos WHERE id = $2 AND borrado_en IS NULL`,
+      [hashToken(token), nodoId, rol, uid, invitacionDias],
     )
     if (!rowCount) return { error: 'Ese nodo ya no existe' }
     revalidatePath('/panel')

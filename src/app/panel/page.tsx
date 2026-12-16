@@ -112,6 +112,13 @@ function Bloque({ titulo, children }: { titulo: string; children: ReactNode }) {
   )
 }
 
+// Solicitudes de vinculo pendientes, con los nombres de los dos nodos.
+const SOLICITUDES = `SELECT s.id, o.label AS origen, d.label AS destino, s.tipo_vinculo, s.rol, u.name AS pidio,
+                             to_char(s.creada_en, 'YYYY-MM-DD') AS fecha, s.creada_en
+                             FROM solicitudes_vinculo s JOIN nodos o ON o.id = s.origen JOIN nodos d ON d.id = s.destino
+                             JOIN "user" u ON u.id = s.pedida_por
+                             WHERE s.estado = 'pendiente' AND o.borrado_en IS NULL AND d.borrado_en IS NULL`
+
 async function ConSesion({ uid, params, deRed }: { uid: string; params: Params; deRed: boolean }) {
   const href = armarHref(deRed)
   const { rows: u } = await pool.query<{ es_admin: boolean; name: string; email: string }>(
@@ -123,32 +130,27 @@ async function ConSesion({ uid, params, deRed }: { uid: string; params: Params; 
 
   // D-56, D-60: pendientes dirigidas a los nodos con cualquier permiso de la persona y, para el admin, a los que no tienen
   // dueñx. Con el nombre de la cuenta que pidió, nunca el email.
-  const solicitudes = `SELECT s.id, o.label AS origen, d.label AS destino, s.tipo_vinculo, s.rol, u.name AS pidio,
-                              to_char(s.creada_en, 'YYYY-MM-DD') AS fecha, s.creada_en
-                         FROM solicitudes_vinculo s JOIN nodos o ON o.id = s.origen JOIN nodos d ON d.id = s.destino
-                         JOIN "user" u ON u.id = s.pedida_por
-                        WHERE s.estado = 'pendiente' AND o.borrado_en IS NULL AND d.borrado_en IS NULL`
-  const paraMi = `${solicitudes} AND (EXISTS (SELECT 1 FROM permisos p WHERE p.nodo_id = s.para_nodo AND p.usuario_id = $1)
+  const paraMi = `${SOLICITUDES} AND (EXISTS (SELECT 1 FROM permisos p WHERE p.nodo_id = s.para_nodo AND p.usuario_id = $1)
                       OR ($2 AND NOT EXISTS (SELECT 1 FROM permisos p WHERE p.nodo_id = s.para_nodo AND p.rol = $3)))`
   const paraMiValores = [uid, esAdmin, DUENX]
   const { rows: c } = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM (${paraMi}) t`, paraMiValores)
 
   const item = (destino: Seccion, texto: string) => (
     <Link replace href={href({ seccion: destino })} aria-current={seccion === destino && !params.nodo ? 'page' : undefined}
-      className={`flex justify-between gap-3 rounded-lg px-3 py-2 text-sm hover:bg-[#222229] ${seccion === destino ? 'bg-[#222229]' : 'text-white/70'}`}>
+      className={`flex shrink-0 justify-between gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm hover:bg-[#222229] ${seccion === destino ? 'bg-[#222229]' : 'text-white/70'}`}>
       {texto}
       {destino === 'solicitudes' && c[0].n > 0 && <span className="rounded-full bg-white px-2 text-xs leading-5 text-black">{c[0].n}</span>}
     </Link>
   )
 
   return (
-    <div className="mx-auto flex min-h-full max-w-[940px] flex-col md:flex-row">
+    <div className="flex min-h-full flex-col md:flex-row">
       <aside className="flex flex-col gap-4 border-b border-[#26262c] p-4 md:w-52 md:shrink-0 md:sticky md:top-0 md:h-screen md:border-b-0 md:border-r md:py-8">
         <div className="flex items-center justify-between gap-3">
           <p className="min-w-0 truncate text-xs text-white/50">{u[0]?.name || u[0]?.email}</p>
           <Cerrar desde={deRed} />
         </div>
-        <nav aria-label="Secciones del panel" className="flex flex-wrap gap-1 md:flex-col">
+        <nav aria-label="Secciones del panel" className="-mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:flex-col md:overflow-visible md:px-0">
           {item('nodos', 'Mis nodos')}
           {item('solicitudes', 'Solicitudes')}
           {item('invitaciones', 'Invitaciones')}
@@ -159,11 +161,11 @@ async function ConSesion({ uid, params, deRed }: { uid: string; params: Params; 
           <button type="submit" className="px-3 text-xs text-white/60 underline">Cerrar sesión</button>
         </form>
       </aside>
-      <main className="flex min-w-0 max-w-[640px] flex-1 flex-col gap-6 px-5 py-6 md:px-8 md:py-8">
+      <main className="flex min-w-0 max-w-[880px] flex-1 flex-col gap-6 px-5 py-6 md:px-10 md:py-8">
         {params.nodo === 'nuevo' ? <Nuevo deRed={deRed} href={href} />
           : params.nodo ? <Editor uid={uid} nodoId={params.nodo} esAdmin={esAdmin} params={{ ...params, seccion }} href={href} deRed={deRed} />
           : seccion === 'nodos' ? <MisNodos uid={uid} params={params} href={href} />
-          : seccion === 'solicitudes' ? <Solicitudes uid={uid} params={params} href={href} paraMi={paraMi} paraMiValores={paraMiValores} solicitudes={solicitudes} />
+          : seccion === 'solicitudes' ? <Solicitudes uid={uid} params={params} href={href} paraMi={paraMi} paraMiValores={paraMiValores} />
           : seccion === 'invitaciones' ? <Invitaciones uid={uid} params={params} href={href} />
           : <Administracion params={params} href={href} />}
       </main>
@@ -224,18 +226,18 @@ const RECLAMOS = `SELECT r.id, n.label AS nodo, r.estado, to_char(r.creado_en, '
                     FROM reclamos r JOIN nodos n ON n.id = r.nodo_id JOIN "user" u ON u.id = r.usuario_id
                    WHERE n.borrado_en IS NULL`
 
-async function Solicitudes({ uid, params, href, paraMi, paraMiValores, solicitudes }: {
-  uid: string; params: Params; href: Href; paraMi: string; paraMiValores: unknown[]; solicitudes: string
+async function Solicitudes({ uid, params, href, paraMi, paraMiValores }: {
+  uid: string; params: Params; href: Href; paraMi: string; paraMiValores: unknown[]
 }) {
-  const [paraVos, pedidas, misReclamos] = await Promise.all([
+  const [paraVos, misReclamos] = await Promise.all([
     paginar<Solicitud>(`${paraMi} ORDER BY s.creada_en, s.id`, paraMiValores, params.pagina),
-    paginar<Solicitud>(`${solicitudes} AND s.pedida_por = $1 ORDER BY s.creada_en, s.id`, [uid], params.paginaPedidas),
     paginar<Reclamo>(`${RECLAMOS} AND r.usuario_id = $1 ORDER BY r.creado_en DESC, r.id`, [uid], params.paginaReclamos),
   ])
   return (
     <>
       <h1 className="text-xl">Solicitudes</h1>
-      <Bloque titulo="Para vos">
+      <Bloque titulo="Para responder">
+        <p className="text-xs text-white/60">Vínculos que otra persona quiere hacer con tus nodos.</p>
         <Lista datos={paraVos} vacio="No tenés solicitudes pendientes." params={params} href={href}>
           {(s) => (
             <li key={s.id} className={FILA}>
@@ -248,23 +250,16 @@ async function Solicitudes({ uid, params, href, paraMi, paraMiValores, solicitud
           )}
         </Lista>
       </Bloque>
-      <Bloque titulo="Vínculos que pediste">
-        <Lista datos={pedidas} vacio="No hay ninguno esperando respuesta." clave="paginaPedidas" params={params} href={href}>
-          {(s) => (
-            <li key={s.id} className={FILA}>
-              <span>{enPalabras(s)}<br /><span className="text-xs text-white/50">{s.fecha}</span></span>
-              <form action={enForm(cancelarSolicitud.bind(null, s.id))}><button type="submit" className={ACCION}>Cancelar</button></form>
-            </li>
-          )}
-        </Lista>
-      </Bloque>
       <Bloque titulo="Pedir el control de un nodo">
         <p className="text-xs text-white/60">Si un nodo es tuyo (o de tu grupo) y nadie lo controla, pedilo: lo revisa el admin.</p>
         <FormReclamo />
         {misReclamos.total > 0 && (
-          <Lista datos={misReclamos} vacio="" clave="paginaReclamos" params={params} href={href}>
-            {(r) => <li key={r.id} className={FILA}><span>{r.nodo} · {r.fecha}</span><span className="text-white/60">{r.estado}</span></li>}
-          </Lista>
+          <>
+            <h3 className="pt-2 text-sm text-white/70">Tus pedidos de control</h3>
+            <Lista datos={misReclamos} vacio="" clave="paginaReclamos" params={params} href={href}>
+              {(r) => <li key={r.id} className={FILA}><span>{r.nodo} · {r.fecha}</span><span className="text-white/60">{r.estado}</span></li>}
+            </Lista>
+          </>
         )}
       </Bloque>
     </>
@@ -371,6 +366,11 @@ async function Editor({ uid, nodoId, esAdmin, params, href, deRed }: {
       ORDER BY v.tipo_vinculo, o.label, v.id`,
     [n.id], params.pagina,
   )
+  // Los vinculos que la persona pidio desde o hacia este nodo y todavia esperan respuesta del otro lado.
+  const pedidas = await paginar<Solicitud>(
+    `${SOLICITUDES} AND s.pedida_por = $1 AND (s.origen = $2 OR s.destino = $2) AND s.para_nodo <> $2 ORDER BY s.creada_en, s.id`,
+    [uid, nodoId], params.paginaPedidas,
+  )
   // Quién puede editar, solo para quien puede otorgar (dueñx o admin). Nombre de la cuenta, nunca el email (D-60).
   const quienes = (await autorizar(pool, uid, n.id, 'otorgar'))
     ? (await pool.query<{ usuario_id: string; name: string; rol: string }>(
@@ -406,10 +406,10 @@ async function Editor({ uid, nodoId, esAdmin, params, href, deRed }: {
         <h1 className="text-xl">{n.label}</h1>
         <p className="text-xs text-white/60">{NOMBRE_TIPO[n.node_type]} · @{n.slug}</p>
       </header>
-      <nav aria-label="Partes del nodo" className="flex gap-1 border-b border-[#26262c] pb-2">
+      <nav aria-label="Partes del nodo" className="flex gap-1 overflow-x-auto border-b border-[#26262c] pb-2">
         {solapas.map(([s, texto]) => (
           <Link key={s} replace href={href({ seccion, nodo: n.id, solapa: s })} aria-current={s === solapa ? 'page' : undefined}
-            className={`rounded-lg px-3 py-1 text-sm hover:bg-[#222229] ${s === solapa ? 'bg-[#222229]' : 'text-white/60'}`}>{texto}</Link>
+            className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1 text-sm hover:bg-[#222229] ${s === solapa ? 'bg-[#222229]' : 'text-white/60'}`}>{texto}</Link>
         ))}
       </nav>
       {solapa === 'perfil' && (
@@ -450,6 +450,18 @@ async function Editor({ uid, nodoId, esAdmin, params, href, deRed }: {
               </li>
             )}
           </Lista>
+          {pedidas.total > 0 && (
+            <Bloque titulo="Esperando respuesta">
+              <Lista datos={pedidas} vacio="" clave="paginaPedidas" params={params} href={href}>
+                {(s) => (
+                  <li key={s.id} className={FILA}>
+                    <span>{enPalabras(s)}<br /><span className="text-xs text-white/50">Pedido el {s.fecha}</span></span>
+                    <form action={enForm(cancelarSolicitud.bind(null, s.id))}><button type="submit" className={ACCION}>Cancelar</button></form>
+                  </li>
+                )}
+              </Lista>
+            </Bloque>
+          )}
           <Bloque titulo="Agregar vínculo"><FormVinculo nodoId={n.id} /></Bloque>
         </>
       )}

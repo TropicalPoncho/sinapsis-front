@@ -5,6 +5,7 @@ import { useActionState, useRef, useState } from 'react'
 import { crearInvitacion, pedirReclamo } from './invitaciones'
 import { BOTON, CAMPO, ETIQUETA } from './estilos'
 import Buscador from './Buscador'
+import { invitacionDias } from '../../lib/cuentas/ajustes'
 
 export function FormInvitacion({ nodoId }: { nodoId: string }) {
   const [estado, accion, pendiente] = useActionState(crearInvitacion, null)
@@ -35,7 +36,7 @@ export function FormInvitacion({ nodoId }: { nodoId: string }) {
               className={`${CAMPO} flex-1`} />
             <button type="button" onClick={copiar} className="underline">{copiado ? 'Copiado' : 'Copiar'}</button>
           </div>
-          <p className="text-sm text-white/70">Este link se muestra una sola vez y vence en 7 días.</p>
+          <p className="text-sm text-white/70">Este link se muestra una sola vez y vence en {invitacionDias} días.</p>
         </div>
       )}
     </div>

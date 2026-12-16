@@ -10,6 +10,7 @@ import { magicLink } from 'better-auth/plugins'
 import { nextCookies } from 'better-auth/next-js'
 import { pool } from './db'
 import { invitacionValida, tokenDeCallback } from './cuentas/invitacion'
+import { linkLoginHoras } from './cuentas/ajustes'
 
 const esAdminEmail = (email: string) => {
   const admin = process.env.ADMIN_EMAIL?.trim().toLowerCase()
@@ -42,7 +43,7 @@ async function enviarLink(email: string, url: string) {
         from: process.env.MAIL_FROM,
         to: email,
         subject: 'Tu link para entrar a Sinápsis',
-        text: `Entrá a Sinápsis con este link (vence en 5 minutos):\n\n${url}\n\nSi no lo pediste, ignorá este mensaje.`,
+        text: `Entrá a Sinápsis con este link (vence en ${linkLoginHoras} horas):\n\n${url}\n\nSi no lo pediste, ignorá este mensaje.`,
       }),
     })
     // Decisión 5 de 04.2-07: un fallo de Resend se loguea y se responde igual que un éxito (la no-enumeración gana).
@@ -82,6 +83,7 @@ export const auth = betterAuth({
   plugins: [
     magicLink({
       storeToken: 'hashed',
+      expiresIn: linkLoginHoras * 3600,
       // Decidir y enviar después de responder (after): la respuesta tarda lo mismo exista o no la cuenta, sin oráculo de tiempo.
       sendMagicLink: ({ email, url }, ctx) => {
         const cb = ctx?.body?.callbackURL
