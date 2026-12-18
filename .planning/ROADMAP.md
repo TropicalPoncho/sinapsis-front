@@ -172,6 +172,18 @@ Plans:
 - [ ] 04.2-08-PLAN.md — Auditoría ponytail de la fase y gate de autorización de todas las Server Actions, con re-smoke headless (wave 5)
 - [ ] 04.2-09-PLAN.md — ADRs D-54..D-62 en Notion con DER, C4 y secuencias en Mermaid; documentos sin drift; UAT del dueño (escritorio y celular con WhatsApp); runbook y decisión de Neon, que cruza el dueño (wave 6)
 
+### Phase 04.2.1: Atelier y alta por invitacion con contrasena (INSERTED)
+
+**Goal:** El admin carga o importa el email de cada nodo y envía invitaciones desde una tabla; la persona crea su contraseña o entra con Google y edita sus nodos en `/atelier`. Se entra con Google o email y contraseña; el email se usa solo para invitar y recuperar la contraseña. Decisiones en `04.2.1-CONTEXT.md` (2026-12-18). Va antes de la 4.3.
+**Requirements**: TBD
+**Depends on:** Phase 04.2
+**Plans:** 3 plans
+
+Plans:
+- [ ] 04.2.1-01: login con Google o contraseña y recuperación
+- [ ] 04.2.1-02: /panel pasa a /atelier
+- [ ] 04.2.1-03: migración 008, tabla de invitaciones, CSV y envío
+
 ### Phase 04.3: Imágenes en las obras: subida a R2 y galería (INSERTED)
 
 **Goal:** Quien puede editar una obra (dueñx o editorx) sube sus imágenes desde el panel a un bucket R2, elige cuál es la principal (la que usa la neurona) y la ficha las muestra como galería con scroll. Decisiones en `04.3-CONTEXT.md` (2026-12-04).
