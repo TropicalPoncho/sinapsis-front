@@ -2,13 +2,15 @@
 // Server Actions del panel (D-55, D-62). Todo lo que escribe es una acción: Next compara Origin con Host (CSRF).
 // Orden fijo en cada escritura: sesión → autorizar → validar → escribir → { ok } | { error }. El nodoId llega del
 // cliente: es justo el vector de IDOR que cierra autorizar.
-import { headers } from 'next/headers'
+import { cookies, headers } from 'next/headers'
+import { parseSetCookieHeader, toCookieOptions } from 'better-auth/cookies'
 import { redirect, RedirectType } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { auth, usuarioId } from '../../lib/auth'
 import { choca, ID, pool, transaccion } from '../../lib/db'
 import { autorizar, DUENX } from '../../lib/cuentas/autorizar'
 import { destinoEntradaValido } from '../../lib/cuentas/invitacion'
+import { emailValido } from '../../lib/cuentas/csvEmails'
 import { erroresNodo, SHAPES_VALIDAS, vizParamsDe } from '../../lib/red/validar'
 import { slugCandidato, slugValido } from '../../lib/red/slugs'
 import { esquemaDe, esquemaDeFicha, HTML, horarioOk, thumbOk, validarDetalle } from '../../lib/red/detalle'
@@ -40,40 +42,68 @@ export async function entrarConGoogle(formData: FormData) {
   redirect(url)
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const texto = (fd: FormData, k: string) => String(fd.get(k) ?? '')
+const emailDe = (fd: FormData) => {
+  const e = texto(fd, 'email').trim()
+  return emailValido(e) ? e : null
+}
 
-// Link por email (D-54). Pase lo que pase, la misma redirección (sin enumeración, T-04.2-26): quién recibe el link lo decide
-// sendMagicLink en auth.ts. Va por auth.handler y no por auth.api porque el rate limit de Better Auth (storage 'database') solo
-// corre en el router HTTP: así la Server Action no lo saltea (T-04.2-27). La IP sale de los mismos headers (x-forwarded-for).
-export async function entrarConEmail(formData: FormData) {
-  const destino = destinoDe(formData)
-  const email = String(formData.get('email') ?? '').trim()
-  const nombre = String(formData.get('nombre') ?? '').trim()
-  if (email.length <= 254 && EMAIL.test(email) && nombre.length <= 80 && !HTML.test(nombre)) {
-    try {
-      const h = new Headers(await headers())
-      h.set('content-type', 'application/json')
-      h.delete('content-length')
-      const r = await auth.handler(new Request(new URL('/api/auth/sign-in/magic-link', process.env.BETTER_AUTH_URL), {
-        method: 'POST',
-        headers: h,
-        // name solo se usa si la cuenta se crea ahora; es lo que ve quien invitó ("usada por").
-        body: JSON.stringify({ email, name: nombre || undefined, callbackURL: destino, errorCallbackURL: destino }),
-      }))
-      if (!r.ok) console.error('entrarConEmail', r.status)
-    } catch (e) {
-      console.error('entrarConEmail', e)
-    }
+// Va por auth.handler y no por auth.api porque el rate limit de Better Auth (storage 'database') solo corre en el router HTTP:
+// así la Server Action no lo saltea (T-04.2-27). La IP sale de los mismos headers. La cookie de sesión hay que copiarla a mano:
+// nextCookies() no actúa sobre lo que entra por el router.
+async function llamarAuth(ruta: string, body: Record<string, unknown>): Promise<boolean> {
+  try {
+    const h = new Headers(await headers())
+    h.set('content-type', 'application/json')
+    h.delete('content-length')
+    const r = await auth.handler(new Request(new URL('/api/auth' + ruta, process.env.BETTER_AUTH_URL), {
+      method: 'POST', headers: h, body: JSON.stringify(body),
+    }))
+    if (!r.ok) console.error(ruta, r.status)
+    const jar = await cookies()
+    parseSetCookieHeader(r.headers.get('set-cookie') ?? '').forEach((c, nombre) => jar.set(nombre, c.value, toCookieOptions(c)))
+    return r.ok
+  } catch (e) {
+    console.error(ruta, e)
+    return false
   }
-  redirect(`${destino}?enviado=1`, RedirectType.replace)
+}
+
+// Entrar y crear cuenta (D-68). El error es fijo: no dice si el email existe.
+export async function entrarConClave(formData: FormData) {
+  const destino = destinoDe(formData)
+  const email = emailDe(formData)
+  const ok = !!email && await llamarAuth('/sign-in/email', { email, password: texto(formData, 'clave') })
+  redirect(ok ? destino : `${destino}?modo=entrar&error=clave`, RedirectType.replace)
+}
+
+export async function crearCuenta(formData: FormData) {
+  const destino = destinoDe(formData)
+  const email = emailDe(formData)
+  const nombre = texto(formData, 'nombre').trim()
+  // El hook de auth.ts exige que callbackURL sea una invitación vigente.
+  const ok = !!email && !!nombre && nombre.length <= 80 && !HTML.test(nombre)
+    && await llamarAuth('/sign-up/email', { email, name: nombre, password: texto(formData, 'clave'), callbackURL: destino })
+  redirect(ok ? destino : `${destino}?error=cuenta`, RedirectType.replace)
+}
+
+// Siempre la misma respuesta, exista o no la cuenta (sin enumeración).
+export async function pedirRecuperacion(formData: FormData) {
+  const email = emailDe(formData)
+  if (email) await llamarAuth('/request-password-reset', { email, redirectTo: '/recuperar' })
+  redirect('/recuperar?enviado=1', RedirectType.replace)
+}
+
+export async function cambiarClave(formData: FormData) {
+  const token = texto(formData, 'token')
+  const ok = await llamarAuth('/reset-password', { token, newPassword: texto(formData, 'clave') })
+  redirect(ok ? '/atelier?clave=lista' : '/recuperar?error=1', RedirectType.replace)
 }
 
 export async function cerrarSesion(formData: FormData) {
   await auth.api.signOut({ headers: await headers() })
   alPanel(formData)
 }
-
-const texto = (fd: FormData, k: string) => String(fd.get(k) ?? '')
 
 export async function guardarNodo(_prev: Estado, formData: FormData): Promise<Estado> {
   const nodoId = texto(formData, 'nodoId')

@@ -12,7 +12,8 @@ export default function Privacidad() {
       <p>Lo que se muestra en la red: nombres, obras, eventos, agrupaciones, sus fichas y quién colaboró con quién. Cualquiera puede verlo sin tener cuenta.</p>
       <h2>Qué guardamos de tu cuenta (no es público)</h2>
       <ul>
-        <li>Tu email y el nombre que escribas al entrar.</li>
+        <li>Tu email, el nombre que escribas al crear la cuenta y, si la usás, tu contraseña cifrada (no la podemos leer).</li>
+        <li>El email al que te invitamos, aunque todavía no tengas cuenta.</li>
         <li>De cada sesión: dirección IP y navegador. La sesión vence a los {sesionDias} días sin usarla.</li>
         <li>Qué nodos podés editar y las invitaciones y solicitudes que hagas.</li>
       </ul>

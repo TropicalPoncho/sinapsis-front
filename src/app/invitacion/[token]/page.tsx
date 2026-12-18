@@ -12,10 +12,10 @@ import Entrar from '../../atelier/Entrar'
 
 export const dynamic = 'force-dynamic'
 
-type Props = { params: Promise<{ token: string }>; searchParams: Promise<{ enviado?: string; error?: string }> }
+type Props = { params: Promise<{ token: string }>; searchParams: Promise<{ modo?: string; error?: string }> }
 
 export default async function Invitacion({ params, searchParams }: Props) {
-  const [{ token: crudo }, { enviado, error }] = await Promise.all([params, searchParams])
+  const [{ token: crudo }, { modo, error }] = await Promise.all([params, searchParams])
   const token = tokenDeCallback('/invitacion/' + crudo)
   const { rows } = token
     ? await pool.query<{ label: string; rol: string }>(
@@ -44,7 +44,7 @@ export default async function Invitacion({ params, searchParams }: Props) {
                 <button type="submit" className="self-start rounded bg-white px-4 py-2 text-black">Aceptar</button>
               </form>
             ) : (
-              <Entrar callbackURL={'/invitacion/' + token} enviado={!!enviado} error={!!error} />
+              <Entrar callbackURL={'/invitacion/' + token} alta={modo !== 'entrar'} error={error} />
             )}
           </>
         )}

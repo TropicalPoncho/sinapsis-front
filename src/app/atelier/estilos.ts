@@ -10,3 +10,8 @@ export const NOMBRE_VINCULO: Record<string, string> = {
   COMPONE: 'Compone', COLABORO_EN: 'Colaboró en', CORREALIZO: 'Correalizó', PRODUJO: 'Produjo', INTEGRA: 'Integra',
   INSPIRO: 'Inspiró', REGISTRO: 'Registró', SUCEDE_EN: 'Sucede en', PRECEDE: 'Precede',
 }
+
+// La tarjeta de entrada (login, alta y recuperación).
+export const CAMPO_ENTRADA = 'h-10 rounded-lg border border-white/10 bg-white/5 px-3 text-white transition-colors focus:border-white/40 focus:bg-white/10'
+export const BOTON_ENTRADA = 'boton-barrido flex h-10 w-full items-center justify-center gap-2 rounded-lg text-sm transition-transform hover:scale-[1.02] active:scale-[0.98] motion-reduce:transform-none'
+export const ETIQUETA_ENTRADA = 'flex flex-col gap-1 text-sm text-white/70'

@@ -210,3 +210,10 @@ Note: 02-02's executor agent hit the account's monthly spend limit right after f
 implementation but before committing/summarizing. The orchestrator verified the completed work
 against the plan's acceptance criteria directly (all passed) and committed/summarized it manually
 — no re-implementation happened. See 02-02-SUMMARY.md "Deviations" for detail.
+
+## Fase 4.2.1 (2026-12-18): código completo, falta la compuerta del dueño
+Hecha en línea (sin subagentes) en `feat/cuentas`. Login con Google o email y contraseña (D-68), `/atelier` (D-69), email por nodo en
+`invitaciones` con CSV y envío (D-70, migración 008, solo en la base local). Verificado local: 329 tests, build, alta por invitación,
+aceptar, importar, enviar y copiar. Sin probar: Google real y Resend real.
+Falta: prueba del dueño, dominio en Resend y `MAIL_FROM`, `db:migrate` en Neon ANTES del deploy, ADRs D-68..D-70 en Notion, sacar
+"PROPUESTA" del diagrama. La migración de imágenes (4.3) pasa a ser la 009.

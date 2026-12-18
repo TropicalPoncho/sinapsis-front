@@ -1,40 +1,48 @@
-// La entrada, compartida por /atelier y /invitacion/<token> (RSC, sin JS de cliente). Primero el email: Google no anda dentro del
-// navegador de WhatsApp o Instagram, que es por donde llegan las invitaciones (Pitfall 1). Los dos forms llevan el callbackURL,
-// que es de donde el hook de auth.ts lee la invitación.
-import { entrarConEmail, entrarConGoogle } from './acciones'
+// La entrada, compartida por /atelier y /invitacion/<token> (RSC, sin JS de cliente). Primero email y contraseña: Google no anda
+// dentro del navegador de WhatsApp o Instagram, que es por donde llegan las invitaciones (Pitfall 1). Los forms llevan el
+// callbackURL, que es de donde el hook de auth.ts lee la invitación. Con `alta` se crea la cuenta; sin él, se entra.
+import { crearCuenta, entrarConClave, entrarConGoogle } from './acciones'
 import Link from 'next/link'
 import TarjetaEntrada from './TarjetaEntrada'
-import { linkLoginHoras } from '../../lib/cuentas/ajustes'
-// Las clases de FormNodo, copiadas: sus constantes viven en un módulo 'use client' y en un RSC serían referencias de cliente.
-const CAMPO = 'h-10 rounded-lg border border-white/10 bg-white/5 px-3 text-white transition-colors focus:border-white/40 focus:bg-white/10'
-const BOTON = 'boton-barrido flex h-10 w-full items-center justify-center gap-2 rounded-lg text-sm transition-transform hover:scale-[1.02] active:scale-[0.98] motion-reduce:transform-none'
-const ETIQUETA = 'flex flex-col gap-1 text-sm text-white/70'
+import { BOTON_ENTRADA as BOTON, CAMPO_ENTRADA as CAMPO, ETIQUETA_ENTRADA as ETIQUETA } from './estilos'
+type Props = { callbackURL: string; alta?: boolean; error?: string }
 
-type Props = { callbackURL: string; enviado?: boolean; error?: boolean }
+// Mensajes fijos: el texto de los parámetros nunca se muestra, solo elige cuál.
+const mensajeDe = (error: string) =>
+  error === 'clave' ? 'El email o la contraseña no coinciden.'
+  : error === 'cuenta' ? 'No pudimos crear la cuenta. Si ya tenés una con ese email, entrá.'
+  : error === 'account_not_linked' ? 'Ese email ya tiene cuenta con contraseña: entrá con ella.'
+  : 'No pudimos hacerte entrar. Si es tu primera vez, necesitás una invitación.'
 
-export default function Entrar({ callbackURL, enviado, error }: Props) {
+export default function Entrar({ callbackURL, alta, error }: Props) {
   // Sin credenciales de Google el botón fallaría: no se muestra.
   const conGoogle = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET)
+  const esInvitacion = callbackURL.startsWith('/invitacion/')
   return (
     <TarjetaEntrada>
     <div className="flex flex-col gap-4">
-      {/* Mensajes fijos: el texto de los parámetros nunca se muestra. */}
-      {enviado && <p role="status">Si este email puede entrar, te llegó un link. Vence en {linkLoginHoras} horas.</p>}
-      {error && (
-        <p role="alert" className="rounded border border-amber-300/60 bg-amber-300/10 p-3 text-amber-100">
-          No pudimos hacerte entrar: el link pudo haber vencido (dura {linkLoginHoras} horas) o ya haberse usado. Pedí otro acá abajo.
-          Si es tu primera vez, además necesitás una invitación.
-        </p>
-      )}
-      <form action={entrarConEmail} className="flex flex-col gap-3">
+      {error && <p role="alert" className="rounded border border-amber-300/60 bg-amber-300/10 p-3 text-amber-100">{mensajeDe(error)}</p>}
+      <form action={alta ? crearCuenta : entrarConClave} className="flex flex-col gap-3">
         <input type="hidden" name="callbackURL" value={callbackURL} />
+        {alta && (
+          <label className={ETIQUETA}>Tu nombre (lo ve quien te invitó)
+            <input name="nombre" required maxLength={80} autoComplete="name" className={CAMPO} />
+          </label>
+        )}
         <label className={ETIQUETA}>Tu email
           <input type="email" name="email" required maxLength={254} autoComplete="email" className={CAMPO} />
         </label>
-        <label className={ETIQUETA}>Tu nombre (solo la primera vez; lo ve quien te invitó)
-          <input name="nombre" maxLength={80} autoComplete="name" className={CAMPO} />
+        <label className={ETIQUETA}>{alta ? 'Elegí una contraseña (8 o más)' : 'Tu contraseña'}
+          <input type="password" name="clave" required minLength={alta ? 8 : undefined} maxLength={128}
+            autoComplete={alta ? 'new-password' : 'current-password'} className={CAMPO} />
         </label>
-        <button type="submit" className={`${BOTON} bg-white text-black`}>Mandame un link</button>
+        <button type="submit" className={`${BOTON} bg-white text-black`}>{alta ? 'Crear mi cuenta' : 'Entrar'}</button>
+        {!alta && <Link className="text-sm text-white/70 underline" href="/recuperar">Olvidé mi contraseña</Link>}
+        {esInvitacion && (
+          <Link replace className="text-sm text-white/70 underline" href={alta ? `${callbackURL}?modo=entrar` : callbackURL}>
+            {alta ? 'Ya tengo cuenta' : 'Crear mi cuenta'}
+          </Link>
+        )}
         <p className="text-xs text-white/60">Al entrar aceptás los <Link className="underline" href="/terminos">términos</Link> y la <Link className="underline" href="/privacidad">política de privacidad</Link>.</p>
       </form>
       {conGoogle && (

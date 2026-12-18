@@ -24,6 +24,8 @@ import { aceptarSolicitud, borrarVinculo, cancelarSolicitud, quitarPermiso, rech
 import { FormCrecimiento, FormFicha } from './FormFicha'
 import { FormInvitacion, FormReclamo } from './FormInvitacion'
 import { resolverReclamo, revocarInvitacion } from './invitaciones'
+import TablaInvitaciones, { ImportarCsv } from './TablaInvitaciones'
+import type { FilaAlta } from './TablaInvitaciones'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,11 +34,11 @@ export const dynamic = 'force-dynamic'
 const enForm = (accion: () => Promise<unknown>) => accion as () => Promise<void>
 
 type Params = {
-  seccion?: string; nodo?: string; solapa?: string; pagina?: string; paginaPedidas?: string; paginaReclamos?: string
-  error?: string; desde?: string; enviado?: string
+  seccion?: string; nodo?: string; solapa?: string; pagina?: string; paginaPedidas?: string; paginaReclamos?: string; paginaAltas?: string
+  error?: string; desde?: string; clave?: string; estado?: string
 }
 type Seccion = 'nodos' | 'solicitudes' | 'invitaciones' | 'admin'
-type ClavePagina = 'pagina' | 'paginaPedidas' | 'paginaReclamos'
+type ClavePagina = 'pagina' | 'paginaPedidas' | 'paginaReclamos' | 'paginaAltas'
 // Todo link del panel conserva la sección y `desde` (el panel ocupa una sola entrada del historial).
 type Href = (cambios: Params) => string
 
@@ -56,13 +58,15 @@ export default async function Atelier({ searchParams }: { searchParams: Promise<
         <main className="mx-auto flex min-h-full max-w-[420px] flex-col justify-center gap-4 px-6 py-10">
           <header className="flex items-center justify-between"><h1 className="text-xl">Tu atelier</h1><Cerrar desde={deRed} /></header>
           <p className="text-sm">Desde acá cada creadxr edita los nodos que controla.</p>
-          <Entrar callbackURL="/atelier" error={!!params.error} enviado={!!params.enviado} />
+          {params.clave === 'lista' && <p role="status" className="text-sm">Listo: entrá con tu contraseña nueva.</p>}
+          <Entrar callbackURL="/atelier" error={params.error} />
         </main>
       )}
     </div>
   )
 }
 
+const ESTADOS = ['sin email', 'sin enviar', 'link copiado', 'enviada', 'vencida', 'aceptada', 'revocada']
 type Item = { id: string; label: string; node_type: string }
 type Invitacion = { id: string; nodo: string; rol: string; creada: string; vence: string; estado: string }
 type Reclamo = { id: string; nodo: string; estado: string; fecha: string; pide: string; mensaje: string | null }
@@ -85,21 +89,26 @@ function Lista<T>({ datos, vacio, clave = 'pagina', params, href, children }: {
   datos: Pagina<T>; vacio: string; clave?: ClavePagina; params: Params; href: Href; children: (x: T) => ReactNode
 }) {
   if (!datos.total) return <p className="text-sm text-white/60">{vacio}</p>
-  const desde = (datos.pagina - 1) * POR_PAGINA
-  const ir = (n: number, texto: string) => <Link replace href={href({ ...params, [clave]: String(n) })} className={ACCION}>{texto}</Link>
   return (
     <div>
       <ul>{datos.filas.map(children)}</ul>
-      {datos.total > POR_PAGINA && (
-        <nav aria-label="Páginas" className="flex items-center justify-between gap-3 pt-3 text-xs text-white/60">
-          <span>{desde + 1}–{desde + datos.filas.length} de {datos.total}</span>
-          <span className="flex gap-2">
-            {datos.pagina > 1 && ir(datos.pagina - 1, 'Anterior')}
-            {desde + datos.filas.length < datos.total && ir(datos.pagina + 1, 'Siguiente')}
-          </span>
-        </nav>
-      )}
+      <Paginas datos={datos} clave={clave} params={params} href={href} />
     </div>
+  )
+}
+
+function Paginas<T>({ datos, clave, params, href }: { datos: Pagina<T>; clave: ClavePagina; params: Params; href: Href }) {
+  if (datos.total <= POR_PAGINA) return null
+  const desde = (datos.pagina - 1) * POR_PAGINA
+  const ir = (n: number, texto: string) => <Link replace href={href({ ...params, [clave]: String(n) })} className={ACCION}>{texto}</Link>
+  return (
+    <nav aria-label="Páginas" className="flex items-center justify-between gap-3 pt-3 text-xs text-white/60">
+      <span>{desde + 1}–{desde + datos.filas.length} de {datos.total}</span>
+      <span className="flex gap-2">
+        {datos.pagina > 1 && ir(datos.pagina - 1, 'Anterior')}
+        {desde + datos.filas.length < datos.total && ir(datos.pagina + 1, 'Siguiente')}
+      </span>
+    </nav>
   )
 }
 
@@ -269,11 +278,12 @@ async function Solicitudes({ uid, params, href, paraMi, paraMiValores }: {
 async function Invitaciones({ uid, params, href }: { uid: string; params: Params; href: Href }) {
   // D-57, D-60: las que generó la persona, con el estado calculado en la base (vence_en <= now() es vencida).
   const invitaciones = await paginar<Invitacion>(
-    `SELECT i.id, n.label AS nodo, i.rol, to_char(i.creada_en, 'YYYY-MM-DD') AS creada, to_char(i.vence_en, 'YYYY-MM-DD HH24:MI') AS vence,
+    `SELECT i.id, n.label AS nodo, i.rol, to_char(i.creada_en, 'YYYY-MM-DD') AS creada, coalesce(to_char(i.vence_en, 'YYYY-MM-DD HH24:MI'), '—') AS vence,
             CASE WHEN i.usada_en IS NOT NULL
                    THEN 'usada por ' || coalesce(nullif(u.name, ''), '(sin nombre)') || ' el ' || to_char(i.usada_en, 'YYYY-MM-DD')
                  WHEN i.revocada_en IS NOT NULL THEN 'revocada'
                  WHEN n.borrado_en IS NOT NULL THEN 'nodo borrado'
+                 WHEN i.vence_en IS NULL THEN 'sin enviar'
                  WHEN i.vence_en <= now() THEN 'vencida'
                  ELSE 'vigente' END AS estado
        FROM invitaciones i JOIN nodos n ON n.id = i.nodo_id LEFT JOIN "user" u ON u.id = i.usada_por
@@ -311,9 +321,40 @@ async function Administracion({ params, href }: { params: Params; href: Href }) 
       [DUENX], params.pagina,
     ),
   ])
+  // D-70: personas y grupos sin dueñx, más los que ya tienen email cargado (para ver las aceptadas). El estado se calcula acá.
+  const filtro = ESTADOS.includes(params.estado ?? '') ? params.estado! : null
+  const altas = await paginar<FilaAlta>(
+    `SELECT * FROM (
+       SELECT n.id AS nodo_id, n.label, n.slug, i.id AS invitacion, i.email,
+              CASE WHEN i.id IS NULL THEN 'sin email'
+                   WHEN i.usada_en IS NOT NULL THEN 'aceptada'
+                   WHEN i.revocada_en IS NOT NULL THEN 'revocada'
+                   WHEN i.vence_en IS NULL THEN 'sin enviar'
+                   WHEN i.vence_en <= now() THEN 'vencida'
+                   WHEN i.enviada_en IS NULL THEN 'link copiado'
+                   ELSE 'enviada' END AS estado
+         FROM nodos n
+         LEFT JOIN LATERAL (SELECT * FROM invitaciones x WHERE x.nodo_id = n.id AND x.email IS NOT NULL
+                             ORDER BY x.creada_en DESC, x.id LIMIT 1) i ON true
+        WHERE n.borrado_en IS NULL AND n.node_type = 'ENTIDAD'
+          AND (i.id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM permisos p WHERE p.nodo_id = n.id AND p.rol = $1))
+     ) a WHERE $2::text IS NULL OR estado = $2 ORDER BY label, nodo_id`,
+    [DUENX, filtro], params.paginaAltas,
+  )
   return (
     <>
       <h1 className="text-xl">Administración</h1>
+      <Bloque titulo="Invitar a la red">
+        <ImportarCsv />
+        <nav aria-label="Filtrar por estado" className="flex flex-wrap gap-2 text-xs">
+          {['', ...ESTADOS].map((e) => (
+            <Link key={e} replace href={href({ seccion: 'admin', estado: e })} aria-current={(filtro ?? '') === e ? 'page' : undefined}
+              className={(filtro ?? '') === e ? 'underline' : 'text-white/60'}>{e || 'todas'}</Link>
+          ))}
+        </nav>
+        <TablaInvitaciones filas={altas.filas} />
+        <Paginas datos={altas} clave="paginaAltas" params={params} href={href} />
+      </Bloque>
       <Bloque titulo={`Reclamos pendientes (${reclamos.total})`}>
         <Lista datos={reclamos} vacio="No hay reclamos." clave="paginaReclamos" params={params} href={href}>
           {(r) => (
