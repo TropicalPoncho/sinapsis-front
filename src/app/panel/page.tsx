@@ -53,7 +53,7 @@ export default async function Panel({ searchParams }: { searchParams: Promise<Pa
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-[#0d0d10] text-white [color-scheme:dark] [font-family:Gotham,sans-serif]">
       {uid ? <ConSesion uid={uid} params={params} deRed={deRed} /> : (
-        <main className="mx-auto flex max-w-[420px] flex-col gap-4 px-6 py-10">
+        <main className="mx-auto flex min-h-full max-w-[420px] flex-col justify-center gap-4 px-6 py-10">
           <header className="flex items-center justify-between"><h1 className="text-xl">Tu panel</h1><Cerrar desde={deRed} /></header>
           <p className="text-sm">Desde acá cada creadxr edita los nodos que controla.</p>
           <Entrar callbackURL="/panel" error={!!params.error} enviado={!!params.enviado} />
