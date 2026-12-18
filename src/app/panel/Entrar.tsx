@@ -10,6 +10,8 @@ const ETIQUETA = 'flex flex-col gap-1 text-sm text-white/70'
 type Props = { callbackURL: string; enviado?: boolean; error?: boolean }
 
 export default function Entrar({ callbackURL, enviado, error }: Props) {
+  // Sin credenciales de Google el botón fallaría: no se muestra.
+  const conGoogle = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET)
   return (
     <div className="flex flex-col gap-4">
       {/* Mensajes fijos: el texto de los parámetros nunca se muestra. */}
@@ -30,11 +32,15 @@ export default function Entrar({ callbackURL, enviado, error }: Props) {
         </label>
         <button type="submit" className="self-start rounded bg-white px-4 py-2 text-black">Mandame un link</button>
       </form>
-      <form action={entrarConGoogle}>
-        <input type="hidden" name="callbackURL" value={callbackURL} />
-        <button type="submit" className="rounded border border-white/40 px-4 py-2">Entrar con Google</button>
-      </form>
-      <p className="text-sm text-white/70">Si abriste esto desde WhatsApp o Instagram, abrilo en tu navegador para entrar con Google.</p>
+      {conGoogle && (
+        <>
+          <form action={entrarConGoogle}>
+            <input type="hidden" name="callbackURL" value={callbackURL} />
+            <button type="submit" className="rounded border border-white/40 px-4 py-2">Entrar con Google</button>
+          </form>
+          <p className="text-sm text-white/70">Si abriste esto desde WhatsApp o Instagram, abrilo en tu navegador para entrar con Google.</p>
+        </>
+      )}
     </div>
   )
 }

@@ -10,7 +10,7 @@ import { magicLink } from 'better-auth/plugins'
 import { nextCookies } from 'better-auth/next-js'
 import { pool } from './db'
 import { invitacionValida, tokenDeCallback } from './cuentas/invitacion'
-import { linkLoginHoras } from './cuentas/ajustes'
+import { linkLoginHoras, sesionDias } from './cuentas/ajustes'
 
 const esAdminEmail = (email: string) => {
   const admin = process.env.ADMIN_EMAIL?.trim().toLowerCase()
@@ -58,6 +58,7 @@ export const auth = betterAuth({
   socialProviders: {
     google: { clientId: process.env.GOOGLE_CLIENT_ID!, clientSecret: process.env.GOOGLE_CLIENT_SECRET!, prompt: 'select_account' },
   },
+  session: { expiresIn: sesionDias * 86400 },
   // El default "memory" es por instancia: inútil en serverless.
   rateLimit: { storage: 'database' },
   onAPIError: { errorURL: '/panel' },
