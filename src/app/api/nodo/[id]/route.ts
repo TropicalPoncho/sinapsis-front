@@ -12,7 +12,8 @@ import { ID, pool } from '../../../../lib/db'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-const leer = async (ruta: string) => JSON.parse(await readFile(join(process.cwd(), ruta), 'utf8'))
+// Ruta acotada a fixtures: con una ruta libre, el build de Next 16 mete todo el proyecto en el servidor.
+const leer = async (archivo: string) => JSON.parse(await readFile(join(process.cwd(), 'src/lib/red/fixtures', archivo), 'utf8'))
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -20,8 +21,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const config = bloques as Record<string, BloqueDef[]>
   try {
     if (process.env.TOPOLOGIA_FIXTURE === '1') {
-      const detalles = await leer('src/lib/red/fixtures/detalles.json')
-      const nodo = ((await leer('src/lib/red/fixtures/topologia.json')).nodos as { id: string; nodeType: string; subtipo: string }[]).find((n) => n.id === id)
+      const detalles = await leer('detalles.json')
+      const nodo = ((await leer('topologia.json')).nodos as { id: string; nodeType: string; subtipo: string }[]).find((n) => n.id === id)
       return Response.json(validarDetalle(detalles[id], nodo ? esquemaDe(config, nodo.nodeType, nodo.subtipo) : []))
     }
     const { rows } = await pool.query('SELECT node_type, subtipo, metadata FROM nodos WHERE id = $1 AND borrado_en IS NULL', [id])

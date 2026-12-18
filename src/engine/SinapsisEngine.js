@@ -35,7 +35,12 @@ export class SinapsisEngine {
         this._fpsVentanaInicio = performance.now();
 
         this.graph = ForceGraph3D({ controlType: 'orbit' })(elemento)
-            .nodeLabel('name')
+            .nodeLabel((n) => {
+                // El nombre lo escribe cualquier cuenta y el tooltip interpreta strings como HTML: va como texto.
+                const etiqueta = document.createElement('span');
+                etiqueta.textContent = n.name;
+                return etiqueta;
+            })
             .numDimensions(GLOBAL_DEFAULT_SETTINGS.numDimensions)
             .dagLevelDistance(GLOBAL_DEFAULT_SETTINGS.dagLevelDistance)
             // Sólo fijable al construir: cambiarlo después de la primera carga rompe el tick

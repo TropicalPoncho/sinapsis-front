@@ -36,3 +36,9 @@ test('vizParamsDe', () => {
   assert.equal(vizParamsDe('ENTIDAD', 'n1', { color: '#123456' }).color, '#123456')
   assert.ok(Object.values(vizParamsDe('OBRA', 'n2')).every((v) => typeof v === 'string' || typeof v === 'number'))
 })
+
+test('label con HTML o demasiado largo', () => {
+  tiene(erroresNodo(nodo({ label: '<img src=x onerror=alert(1)>' })), 'label con HTML')
+  tiene(erroresNodo(nodo({ label: 'a'.repeat(121) })), 'label de más de 120')
+  assert.deepEqual(erroresNodo(nodo({ label: 'Amor <3' })), [])
+})
