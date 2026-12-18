@@ -21,7 +21,7 @@ const HOME: EstadoRed = { enfocado: null, red: null, prof: null, semilla: null, 
 // Misma referencia siempre: dejar la red borra lo sumado sin invalidar el memo de la escena.
 const SIN_GUARDAR: string[] = []
 
-const esPrivada = (p: string) => /^\/(panel|invitacion)(\/|$)/.test(p)
+const esPrivada = (p: string) => /^\/(panel|invitacion|privacidad|terminos)(\/|$)/.test(p)
 
 const limiteDe = () => {
   const n = Number(new URLSearchParams(window.location.search).get('limite'))

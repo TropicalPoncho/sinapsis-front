@@ -2,6 +2,7 @@
 // navegador de WhatsApp o Instagram, que es por donde llegan las invitaciones (Pitfall 1). Los dos forms llevan el callbackURL,
 // que es de donde el hook de auth.ts lee la invitación.
 import { entrarConEmail, entrarConGoogle } from './acciones'
+import Link from 'next/link'
 import { linkLoginHoras } from '../../lib/cuentas/ajustes'
 // Las clases de FormNodo, copiadas: sus constantes viven en un módulo 'use client' y en un RSC serían referencias de cliente.
 const CAMPO = 'rounded border border-white/20 bg-black/40 p-2 text-white'
@@ -31,6 +32,7 @@ export default function Entrar({ callbackURL, enviado, error }: Props) {
           <input name="nombre" maxLength={80} autoComplete="name" className={CAMPO} />
         </label>
         <button type="submit" className="self-start rounded bg-white px-4 py-2 text-black">Mandame un link</button>
+        <p className="text-xs text-white/60">Al entrar aceptás los <Link className="underline" href="/terminos">términos</Link> y la <Link className="underline" href="/privacidad">política de privacidad</Link>.</p>
       </form>
       {conGoogle && (
         <>

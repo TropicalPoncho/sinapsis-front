@@ -313,6 +313,7 @@ export default function Overlay({ estado, mostrado, ady, idx, escena, fase, erro
       {/* UI-23: la entrada al panel privado. Es un Link de Next (no navegar): /panel sí renderiza y el Shell se queda en esta red.
           `desde=red` hace que Cerrar sea Atrás (Decisión 5 de 04.2-04). */}
       <Link href="/panel?desde=red" className="fixed right-2 top-1 z-[45] text-xs text-white/60 hover:text-white">Panel</Link>
+      <Link href="/privacidad" className="fixed right-14 top-1 z-[45] text-xs text-white/60 hover:text-white">Privacidad</Link>
 
       {itemsHistorial.length > 0 && <Historial items={itemsHistorial} conMenu={hayMenu} onElegir={irAPaso} />}
 
