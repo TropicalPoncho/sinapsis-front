@@ -22,10 +22,10 @@ export function tokenDeCallback(cb: unknown): string | null {
   }
 }
 
-// A dónde vuelve quien entra (T-04.2-28, open redirect): solo /panel o una invitación, escritos tal cual. Comparar el texto
+// A dónde vuelve quien entra (T-04.2-28, open redirect): solo /atelier o una invitación, escritos tal cual. Comparar el texto
 // crudo, no un URL parseado, deja afuera '//host', esquemas, '..' y barras invertidas sin casos especiales.
 export const destinoEntradaValido = (cb: unknown): cb is string =>
-  typeof cb === 'string' && (cb === '/panel' || /^\/invitacion\/[A-Za-z0-9_-]{43}$/.test(cb))
+  typeof cb === 'string' && (cb === '/atelier' || /^\/invitacion\/[A-Za-z0-9_-]{43}$/.test(cb))
 
 // Vigente: sin usar, sin revocar, sin vencer y con el nodo vivo. Solo lee: consumirla es aceptarInvitacion (un POST).
 export async function invitacionValida(db: Pick<Pool, 'query'>, token: string | null): Promise<boolean> {

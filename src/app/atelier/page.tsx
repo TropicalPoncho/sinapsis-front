@@ -43,10 +43,10 @@ type Href = (cambios: Params) => string
 const armarHref = (deRed: boolean): Href => (cambios) => {
   const q = new URLSearchParams(Object.entries(cambios).filter(([k, v]) => v && k !== 'desde') as [string, string][])
   if (deRed) q.set('desde', 'red')
-  return `/panel?${q}`
+  return `/atelier?${q}`
 }
 
-export default async function Panel({ searchParams }: { searchParams: Promise<Params> }) {
+export default async function Atelier({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams
   const uid = await usuarioId()
   const deRed = params.desde === 'red'
@@ -54,9 +54,9 @@ export default async function Panel({ searchParams }: { searchParams: Promise<Pa
     <div className="fixed inset-0 z-50 overflow-y-auto bg-[#0d0d10] text-white [color-scheme:dark] [font-family:Gotham,sans-serif]">
       {uid ? <ConSesion uid={uid} params={params} deRed={deRed} /> : (
         <main className="mx-auto flex min-h-full max-w-[420px] flex-col justify-center gap-4 px-6 py-10">
-          <header className="flex items-center justify-between"><h1 className="text-xl">Tu panel</h1><Cerrar desde={deRed} /></header>
+          <header className="flex items-center justify-between"><h1 className="text-xl">Tu atelier</h1><Cerrar desde={deRed} /></header>
           <p className="text-sm">Desde acá cada creadxr edita los nodos que controla.</p>
-          <Entrar callbackURL="/panel" error={!!params.error} enviado={!!params.enviado} />
+          <Entrar callbackURL="/atelier" error={!!params.error} enviado={!!params.enviado} />
         </main>
       )}
     </div>
@@ -150,7 +150,7 @@ async function ConSesion({ uid, params, deRed }: { uid: string; params: Params; 
           <p className="min-w-0 truncate text-xs text-white/50">{u[0]?.name || u[0]?.email}</p>
           <Cerrar desde={deRed} />
         </div>
-        <nav aria-label="Secciones del panel" className="-mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:flex-col md:overflow-visible md:px-0">
+        <nav aria-label="Secciones del atelier" className="-mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:flex-col md:overflow-visible md:px-0">
           {item('nodos', 'Mis nodos')}
           {item('solicitudes', 'Solicitudes')}
           {item('invitaciones', 'Invitaciones')}

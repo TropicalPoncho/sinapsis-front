@@ -1,4 +1,4 @@
-// Invitación (D-57, VINC-04, UI-23): overlay sobre el canvas persistente, como /panel (el Shell la trata como ruta privada). Abrirla
+// Invitación (D-57, VINC-04, UI-23): overlay sobre el canvas persistente, como /atelier (el Shell la trata como ruta privada). Abrirla
 // nunca escribe nada: los bots de vista previa de WhatsApp la abren. Consumirla es el botón Aceptar (aceptarInvitacion, un POST).
 // Una invitación que no sirve muestra siempre el mismo mensaje, sin decir si no existe, se usó, se revocó, venció o su nodo se borró.
 import { headers } from 'next/headers'
@@ -6,9 +6,9 @@ import { auth } from '../../../lib/auth'
 import { pool } from '../../../lib/db'
 import { DUENX } from '../../../lib/cuentas/autorizar'
 import { hashToken, tokenDeCallback } from '../../../lib/cuentas/invitacion'
-import { aceptarInvitacion } from '../../panel/invitaciones'
-import Cerrar from '../../panel/Cerrar'
-import Entrar from '../../panel/Entrar'
+import { aceptarInvitacion } from '../../atelier/invitaciones'
+import Cerrar from '../../atelier/Cerrar'
+import Entrar from '../../atelier/Entrar'
 
 export const dynamic = 'force-dynamic'
 

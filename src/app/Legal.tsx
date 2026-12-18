@@ -1,6 +1,6 @@
-// Marco de /privacidad y /terminos: overlay sobre el canvas, como /panel (el Shell las trata como rutas privadas).
+// Marco de /privacidad y /terminos: overlay sobre el canvas, como /atelier (el Shell las trata como rutas privadas).
 import Link from 'next/link'
-import Cerrar from './panel/Cerrar'
+import Cerrar from './atelier/Cerrar'
 import { contactoPublico } from '../lib/cuentas/ajustes'
 
 export default function Legal({ titulo, children }: { titulo: string; children: React.ReactNode }) {

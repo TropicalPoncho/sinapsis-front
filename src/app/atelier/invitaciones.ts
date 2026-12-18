@@ -36,7 +36,7 @@ export async function crearInvitacion(_prev: EstadoInvitacion, formData: FormDat
       [hashToken(token), nodoId, rol, uid, invitacionDias],
     )
     if (!rowCount) return { error: 'Ese nodo ya no existe' }
-    revalidatePath('/panel')
+    revalidatePath('/atelier')
     return { ok: true, url }
   } catch (e) {
     console.error('crearInvitacion', (e as Error)?.message) // nunca el token
@@ -56,7 +56,7 @@ export async function revocarInvitacion(id: string): Promise<Resultado> {
     [id, uid],
   )
   if (!rowCount) return { error: 'Esa invitación ya no se puede revocar' }
-  revalidatePath('/panel')
+  revalidatePath('/atelier')
   return { ok: 'Invitación revocada' }
 }
 
@@ -85,7 +85,7 @@ export async function pedirReclamo(_prev: EstadoReclamo, formData: FormData): Pr
     console.error('pedirReclamo', e)
     return { error: 'No se pudo pedir el control', campos }
   }
-  revalidatePath('/panel')
+  revalidatePath('/atelier')
   return { ok: 'Listo: el admin lo va a revisar' }
 }
 
@@ -124,7 +124,7 @@ export async function resolverReclamo(id: string, aprobar: boolean): Promise<Res
     console.error('resolverReclamo', e)
     return { error: 'No se pudo resolver el reclamo' }
   }
-  revalidatePath('/panel')
+  revalidatePath('/atelier')
   return { ok: aprobar ? 'Reclamo aprobado' : 'Reclamo rechazado' }
 }
 
@@ -164,6 +164,6 @@ export async function aceptarInvitacion(token: string) {
     console.error('aceptarInvitacion', (e as Error)?.message) // nunca el token
   }
   if (!nodo) redirect(`${aca}?error=1`, RedirectType.replace)
-  revalidatePath('/panel')
-  redirect(`/panel?nodo=${encodeURIComponent(nodo)}`, RedirectType.replace)
+  revalidatePath('/atelier')
+  redirect(`/atelier?nodo=${encodeURIComponent(nodo)}`, RedirectType.replace)
 }

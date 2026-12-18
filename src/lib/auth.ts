@@ -61,7 +61,7 @@ export const auth = betterAuth({
   session: { expiresIn: sesionDias * 86400 },
   // El default "memory" es por instancia: inútil en serverless.
   rateLimit: { storage: 'database' },
-  onAPIError: { errorURL: '/panel' },
+  onAPIError: { errorURL: '/atelier' },
   telemetry: { enabled: false },
   databaseHooks: {
     user: {

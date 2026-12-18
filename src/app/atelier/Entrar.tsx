@@ -1,4 +1,4 @@
-// La entrada, compartida por /panel y /invitacion/<token> (RSC, sin JS de cliente). Primero el email: Google no anda dentro del
+// La entrada, compartida por /atelier y /invitacion/<token> (RSC, sin JS de cliente). Primero el email: Google no anda dentro del
 // navegador de WhatsApp o Instagram, que es por donde llegan las invitaciones (Pitfall 1). Los dos forms llevan el callbackURL,
 // que es de donde el hook de auth.ts lee la invitación.
 import { entrarConEmail, entrarConGoogle } from './acciones'

@@ -76,7 +76,7 @@ export async function crearVinculo(_prev: EstadoVinculo, formData: FormData): Pr
     if (!a && !b) return { error: 'No controlás ninguno de los dos nodos', campos }
     if (a && b) {
       if (!(await transaccion((c) => vincular(c, v, uid, uid, [uid])))) return { error: 'Ese vínculo ya existe', campos }
-      revalidatePath('/panel')
+      revalidatePath('/atelier')
       return { ok: 'Vínculo creado' }
     }
 
@@ -98,7 +98,7 @@ export async function crearVinculo(_prev: EstadoVinculo, formData: FormData): Pr
       if (choca(e, 'solicitudes_una_pendiente')) return { error: 'Ya hay una solicitud pendiente igual', campos }
       throw e
     }
-    revalidatePath('/panel')
+    revalidatePath('/atelier')
     return { ok: `Solicitud enviada a quien controla ${para.label}` }
   } catch (e) {
     console.error('crearVinculo', e)
@@ -137,7 +137,7 @@ export async function aceptarSolicitud(id: string): Promise<EstadoVinculo> {
     console.error('aceptarSolicitud', e)
     return { error: 'No se pudo aceptar' }
   }
-  revalidatePath('/panel')
+  revalidatePath('/atelier')
   return { ok: 'Vínculo aceptado' }
 }
 
@@ -156,7 +156,7 @@ export async function rechazarSolicitud(id: string): Promise<EstadoVinculo> {
     [id, uid],
   )
   if (!rowCount) return { error: RESUELTA }
-  revalidatePath('/panel')
+  revalidatePath('/atelier')
   return { ok: 'Solicitud rechazada' }
 }
 
@@ -171,7 +171,7 @@ export async function cancelarSolicitud(id: string): Promise<EstadoVinculo> {
     [id, uid],
   )
   if (!rowCount) return { error: RESUELTA }
-  revalidatePath('/panel')
+  revalidatePath('/atelier')
   return { ok: 'Solicitud cancelada' }
 }
 
@@ -189,7 +189,7 @@ export async function quitarPermiso(nodoId: string, usuario: string): Promise<Es
     [nodoId, usuario, EDITORX, uid],
   )
   if (!rowCount) return { error: 'Ese permiso no se puede quitar desde acá' }
-  revalidatePath('/panel')
+  revalidatePath('/atelier')
   return { ok: 'Permiso quitado' }
 }
 
@@ -206,6 +206,6 @@ export async function borrarVinculo(id: string): Promise<EstadoVinculo> {
     return { error: 'No controlás ninguno de los dos nodos' }
   }
   await pool.query('UPDATE vinculos SET borrado_en = now(), updated_by = $2, updated_at = now() WHERE id = $1 AND borrado_en IS NULL', [id, uid])
-  revalidatePath('/panel')
+  revalidatePath('/atelier')
   return { ok: 'Vínculo borrado' }
 }

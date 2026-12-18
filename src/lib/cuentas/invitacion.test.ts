@@ -21,14 +21,14 @@ test('tokenDeCallback: solo /invitacion/<43>', () => {
   for (const cb of [`/invitacion/${T}`, `http://localhost:3000/invitacion/${T}`, `/invitacion/${T}?enviado=1`, `/invitacion/${T}/`]) {
     assert.equal(tokenDeCallback(cb), T, cb)
   }
-  for (const cb of ['/panel', '/invitacion/corto', `/invitacion/${T}/x`, undefined, null, 'javascript:alert(1)', `/invitacion/${T}a`]) {
+  for (const cb of ['/atelier', '/invitacion/corto', `/invitacion/${T}/x`, undefined, null, 'javascript:alert(1)', `/invitacion/${T}a`]) {
     assert.equal(tokenDeCallback(cb), null, String(cb))
   }
 })
 
-test('destinoEntradaValido: /panel o una invitación, relativo', () => {
-  for (const cb of ['/panel', `/invitacion/${T}`]) assert.equal(destinoEntradaValido(cb), true, cb)
-  for (const cb of ['//evil.com', 'https://evil.com/panel', '/panel/../api', `https://evil.com/invitacion/${T}`, '/panel?x=1',
+test('destinoEntradaValido: /atelier o una invitación, relativo', () => {
+  for (const cb of ['/atelier', `/invitacion/${T}`]) assert.equal(destinoEntradaValido(cb), true, cb)
+  for (const cb of ['//evil.com', 'https://evil.com/atelier', '/atelier/../api', `https://evil.com/invitacion/${T}`, '/atelier?x=1',
     '', 'panel', `//evil.com/invitacion/${T}`, '/\\evil.com']) {
     assert.equal(destinoEntradaValido(cb), false, cb)
   }

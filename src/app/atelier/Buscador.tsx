@@ -7,7 +7,7 @@ import type { NodoHallado } from './buscar'
 import { MIN_BUSQUEDA } from '../../lib/red/busqueda'
 import { CAMPO, ETIQUETA, NOMBRE_TIPO } from './estilos'
 
-// Con `name`, elegir manda el slug en un input oculto. Con `irA` ('/panel?…'), elegir navega a ese nodo.
+// Con `name`, elegir manda el slug en un input oculto. Con `irA` ('/atelier?…'), elegir navega a ese nodo.
 export default function Buscador({ etiqueta, name, excluir, inicial = '', irA }: {
   etiqueta: string; name?: string; excluir?: string; inicial?: string; irA?: string
 }) {

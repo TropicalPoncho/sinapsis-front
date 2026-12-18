@@ -20,14 +20,14 @@ import { validarCrecimiento } from '../../lib/crecimiento/config'
 export type Estado = { ok?: true; error?: string; campos?: Record<string, string> } | null
 
 // El panel ocupa una sola entrada del historial (Decisión 5 de 04.2-04): toda redirección es replace y conserva `desde`.
-const alPanel = (fd: FormData) => redirect(fd.get('desde') === 'red' ? '/panel?desde=red' : '/panel', RedirectType.replace)
+const alPanel = (fd: FormData) => redirect(fd.get('desde') === 'red' ? '/atelier?desde=red' : '/atelier', RedirectType.replace)
 
 // Login por Server Action, sin cliente de Better Auth en el navegador: nextCookies() reenvía la cookie de estado del OAuth.
-// El destino sale del form pero solo puede ser /panel o una invitación (destinoEntradaValido, T-04.2-28); el hook de auth.ts lee
+// El destino sale del form pero solo puede ser /atelier o una invitación (destinoEntradaValido, T-04.2-28); el hook de auth.ts lee
 // la invitación de ese mismo callbackURL.
 const destinoDe = (fd: FormData) => {
   const cb = fd.get('callbackURL')
-  return destinoEntradaValido(cb) ? cb : '/panel'
+  return destinoEntradaValido(cb) ? cb : '/atelier'
 }
 
 export async function entrarConGoogle(formData: FormData) {
@@ -122,7 +122,7 @@ export async function guardarNodo(_prev: Estado, formData: FormData): Promise<Es
     return { error: 'No se pudo guardar', campos }
   }
   // El RSC se vuelve a renderizar con el valor y la versión nuevos: el segundo guardado no choca consigo mismo.
-  revalidatePath('/panel')
+  revalidatePath('/atelier')
   return { ok: true }
 }
 
@@ -177,7 +177,7 @@ export async function crearNodo(_prev: Estado, formData: FormData): Promise<Esta
     console.error('crearNodo', e)
     return { error: 'No se pudo crear el nodo', campos }
   }
-  redirect(`/panel?nodo=${id}${formData.get('desde') === 'red' ? '&desde=red' : ''}`, RedirectType.replace)
+  redirect(`/atelier?nodo=${id}${formData.get('desde') === 'red' ? '&desde=red' : ''}`, RedirectType.replace)
 }
 
 // Cambiar el nickname (DATA-12): acción `editar`, así que también editorx. El viejo queda en slugs_anteriores para este nodo
@@ -216,7 +216,7 @@ export async function renombrarSlug(_prev: Estado, formData: FormData): Promise<
     console.error('renombrarSlug', e)
     return { error: 'No se pudo cambiar el nickname', campos }
   }
-  revalidatePath('/panel')
+  revalidatePath('/atelier')
   return { ok: true }
 }
 
@@ -285,7 +285,7 @@ export async function guardarFicha(_prev: Estado, formData: FormData): Promise<E
     console.error('guardarFicha', e)
     return { error: 'No se pudo guardar', campos }
   }
-  revalidatePath('/panel')
+  revalidatePath('/atelier')
   return { ok: true }
 }
 
@@ -325,7 +325,7 @@ export async function guardarCrecimiento(_prev: Estado, formData: FormData): Pro
     console.error('guardarCrecimiento', e)
     return { error: 'No se pudo guardar', campos }
   }
-  revalidatePath('/panel')
+  revalidatePath('/atelier')
   return { ok: true }
 }
 
@@ -360,6 +360,6 @@ export async function borrarNodo(_prev: Estado, formData: FormData): Promise<Est
     console.error('borrarNodo', e)
     return { error: 'No se pudo borrar' }
   }
-  revalidatePath('/panel')
+  revalidatePath('/atelier')
   return alPanel(formData)
 }
