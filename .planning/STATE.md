@@ -193,6 +193,7 @@ None yet.
 | 2 | fast: la red de una obra o un evento no muestra el área que la contiene (Obras, Laboratorios) | 2026-11-26 | db8e3de | — |
 | 3 | Hotfix de seguridad: nombre de nodo como texto en el tooltip y Next 16 | 2026-12-18 | 034c638 | — |
 | 4 | fast: observabilidad, grupo 1 (Sentry, Web Analytics, Speed Insights) | 2026-12-18 | 0ad9e39 | — |
+| 5 | fast: /privacidad y /terminos | 2026-12-18 | 564f0c6 | — |
 
 ### Roadmap Evolution
 
