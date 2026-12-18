@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import "./globals.css";
 import Shell from "./Shell";
+import Medicion from "./Medicion";
 
 export const metadata: Metadata = {
   title: "Sinapsis",
@@ -28,6 +29,7 @@ export default function RootLayout({
           <Shell />
         </Suspense>
         {children}
+        <Medicion />
       </body>
     </html>
   );
