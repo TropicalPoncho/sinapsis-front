@@ -1,0 +1,35 @@
+name: tests
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        # Misma versión que docker-compose.yml. Base descartable: vive lo que dura el job.
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: sinapsis
+          POSTGRES_PASSWORD: sinapsis
+          POSTGRES_DB: sinapsis
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U sinapsis"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://sinapsis:sinapsis@localhost:5432/sinapsis
+      TEST_DATABASE_URL: postgres://sinapsis:sinapsis@localhost:5432/sinapsis
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node db/migrate.mjs
+      # Los tipos los revisa el build de Vercel.
+      - run: npm test
