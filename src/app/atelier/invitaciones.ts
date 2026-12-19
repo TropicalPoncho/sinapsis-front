@@ -8,6 +8,7 @@ import { usuarioId } from '../../lib/auth'
 import { ID, pool, transaccion } from '../../lib/db'
 import { autorizar, DUENX, EDITORX } from '../../lib/cuentas/autorizar'
 import { hashToken, nuevoToken, VIGENTE } from '../../lib/cuentas/invitacion'
+import { topeAlcanzado } from '../../lib/cuentas/limites'
 import { HTML } from '../../lib/red/detalle'
 import { invitacionDias } from '../../lib/cuentas/ajustes'
 
@@ -28,6 +29,8 @@ export async function crearInvitacion(_prev: EstadoInvitacion, formData: FormDat
   try {
     // 'invitar' es de dueñx o admin (D-55): un editorx no reparte el nodo.
     if (!(await autorizar(pool, uid, nodoId, 'invitar'))) return { error: 'Solo quien es dueñx del nodo invita' }
+    const tope = await topeAlcanzado(pool, uid, 'invitaciones')
+    if (tope) return { error: tope }
     const token = nuevoToken()
     const url = new URL('/invitacion/' + token, process.env.BETTER_AUTH_URL).toString() // antes del INSERT: sin URL, no queda fila
     const { rowCount } = await pool.query(
@@ -75,6 +78,8 @@ export async function pedirReclamo(_prev: EstadoReclamo, formData: FormData): Pr
     )
     if (!rows[0]) return { error: 'No hay ningún nodo con ese nickname', campos }
     if (rows[0].rol === DUENX) return { error: 'Ya controlás este nodo', campos }
+    const tope = await topeAlcanzado(pool, uid, 'reclamos')
+    if (tope) return { error: tope, campos }
     const { rowCount } = await pool.query(
       `INSERT INTO reclamos (nodo_id, usuario_id, mensaje) VALUES ($1, $2, $3)
        ON CONFLICT (nodo_id, usuario_id) WHERE estado = 'pendiente' DO NOTHING`,

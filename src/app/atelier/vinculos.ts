@@ -8,6 +8,7 @@ import type { PoolClient } from 'pg'
 import { usuarioId } from '../../lib/auth'
 import { choca, ID, pool, transaccion } from '../../lib/db'
 import { autorizar, DUENX, EDITORX } from '../../lib/cuentas/autorizar'
+import { topeAlcanzado } from '../../lib/cuentas/limites'
 import { erroresVinculo } from '../../lib/red/validar'
 
 export type EstadoVinculo = { ok?: string; error?: string; campos?: Record<string, string> } | null
@@ -88,6 +89,8 @@ export async function crearVinculo(_prev: EstadoVinculo, formData: FormData): Pr
       [v.origen, v.destino, v.tipo_vinculo, v.rol],
     )
     if (rowCount) return { error: 'Ese vínculo ya existe', campos }
+    const tope = await topeAlcanzado(pool, uid, 'solicitudes')
+    if (tope) return { error: tope, campos }
     try {
       await pool.query(
         `INSERT INTO solicitudes_vinculo (origen, destino, tipo_vinculo, rol, desde, hasta, para_nodo, pedida_por)
