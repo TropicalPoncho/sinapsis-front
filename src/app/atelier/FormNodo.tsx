@@ -41,7 +41,7 @@ export default function FormNodo({ nodo, subtipos, shapes, puedeBorrar, deRed }:
         <input name="disciplina" defaultValue={v('disciplina')} className={CAMPO} />
       </label>
       <label className={ETIQUETA}>Imagen (clave relativa en minúscula, por ejemplo obras/nudo.png)
-        <input name="thumb" defaultValue={v('thumb')} className={CAMPO} />
+        <input key={nodo.thumb} name="thumb" defaultValue={v('thumb')} className={CAMPO} />
       </label>
       <div className="flex gap-4">
         <label className={ETIQUETA}>Color

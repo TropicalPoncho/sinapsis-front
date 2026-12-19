@@ -1,6 +1,6 @@
 'use client'
 // Ficha por bloques del nodo (D-58) y, para el admin, la configuración del crecimiento (D-52). Los nombres de campo son el contrato
-// con guardarFicha (acciones.ts): `b:<id>`, `b:<id>:<i>:thumb|alt`, `b:<id>:<i>:etiqueta|url`, `entradas:*`, `horario`.
+// con guardarFicha (acciones.ts): `b:<id>`, `b:<id>:<i>:etiqueta|url`, `entradas:*`, `horario`.
 import { useActionState } from 'react'
 import type { InputHTMLAttributes } from 'react'
 import type { BloqueDef } from '../../lib/red/detalle'
@@ -9,7 +9,6 @@ import { guardarCrecimiento, guardarFicha } from './acciones'
 import type { Estado } from './acciones'
 import { BOTON, CAMPO, ETIQUETA } from './estilos'
 
-const TOPE = { galeria: 12, enlaces: 10 } as const
 type Fila = Record<string, unknown>
 
 // La ficha guardada, aplanada a los nombres de campo del form.
@@ -72,16 +71,14 @@ export function FormFicha({ nodo, esquema, contenido, entradas, horario }: {
           </label>
         )
         if (def.tipo === 'video') return campo(k, `${def.nombre} (id de YouTube, 11 caracteres)`)
-        const [a, b, ea, eb] = def.tipo === 'galeria'
-          ? ['thumb', 'alt', 'Imagen (clave relativa, por ejemplo obras/nudo.png)', 'Texto alternativo']
-          : ['etiqueta', 'url', 'Etiqueta', 'URL (http o https)']
+        if (def.tipo === 'galeria') return null // se sube en Imágenes
         return (
           <fieldset key={k} className="flex flex-col gap-2">
             <legend className="text-sm text-white/70">{def.nombre}</legend>
-            {Array.from({ length: filasDe(def.id, TOPE[def.tipo]) }, (_, i) => (
+            {Array.from({ length: filasDe(def.id, 10) }, (_, i) => (
               <div key={i} className="grid grid-cols-2 gap-2">
-                {campo(`${k}:${i}:${a}`, `${ea} ${i + 1}`)}
-                {campo(`${k}:${i}:${b}`, `${eb} ${i + 1}`)}
+                {campo(`${k}:${i}:etiqueta`, `Etiqueta ${i + 1}`)}
+                {campo(`${k}:${i}:url`, `URL (http o https) ${i + 1}`)}
               </div>
             ))}
           </fieldset>

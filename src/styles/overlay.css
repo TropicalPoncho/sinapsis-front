@@ -185,8 +185,9 @@
 .desplegable__nodos a:hover { text-decoration: underline; }
 /* El rol/chips, aparte del nombre (sin guion largo pegado): segunda línea, más chica y tenue. */
 .desplegable__rol { display: block; font-size: 12px; font-weight: 400; letter-spacing: .02em; color: rgba(255,255,255,.5); }
-.desplegable__galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
-.desplegable__galeria img { width: 100%; height: auto; display: block; }
+.desplegable__galeria { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; }
+.desplegable__galeria:focus-visible { outline: 2px solid #FF0080; outline-offset: 2px; }
+.desplegable__galeria img { height: 200px; width: auto; max-width: 100%; object-fit: cover; flex: 0 0 auto; scroll-snap-align: start; }
 .desplegable__enlaces { display: flex; flex-wrap: wrap; gap: 12px; }
 .desplegable__video { width: 100%; aspect-ratio: 16 / 9; border: 0; }
 

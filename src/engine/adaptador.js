@@ -5,6 +5,7 @@
 //
 // ponytail: el mapeo es una función de 20 líneas y no una capa de adaptadores por tipo;
 // si un `ThreeObject` nuevo necesitara un campo propio, entra acá una línea más.
+import { urlDeAsset } from '../lib/media/imagenes.ts';
 import { ThreeObjectManager } from './threeObjects/ThreeObjectManager.js';
 
 function tieneShape(tiposValidos, shape) {
@@ -66,7 +67,7 @@ export function adaptarSubgrafo(subgrafo, tiposValidos = ThreeObjectManager.getT
         if (nodo.vizParams?.speed !== undefined) node.speed = nodo.vizParams.speed;
         if (nodo.vizParams?.noise !== undefined) node.noise = nodo.vizParams.noise;
         if (nodo.vizParams?.seed !== undefined) node.seed = nodo.vizParams.seed;
-        if (nodo.thumb) node.img = `/${nodo.thumb}`;
+        if (nodo.thumb) node.img = urlDeAsset(nodo.thumb);
 
         return node;
     });

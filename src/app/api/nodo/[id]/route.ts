@@ -4,7 +4,7 @@
 
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { esquemaDe, validarDetalle } from '../../../../lib/red/detalle'
+import { conImagenes, esquemaDe, esquemaDeFicha, validarDetalle } from '../../../../lib/red/detalle'
 import type { BloqueDef } from '../../../../lib/red/detalle'
 import bloques from '../../../../lib/red/bloques.json'
 import { ID, pool } from '../../../../lib/db'
@@ -27,7 +27,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     }
     const { rows } = await pool.query('SELECT node_type, subtipo, metadata FROM nodos WHERE id = $1 AND borrado_en IS NULL', [id])
     if (!rows.length) return Response.json({ error: 'Nodo no encontrado' }, { status: 404 })
-    return Response.json(validarDetalle(rows[0].metadata, esquemaDe(config, rows[0].node_type, rows[0].subtipo)))
+    const porDefecto = esquemaDe(config, rows[0].node_type, rows[0].subtipo)
+    const imagenes = await pool.query('SELECT clave, alt FROM imagenes WHERE nodo_id = $1 ORDER BY creada_en, id', [id])
+    const ficha = rows[0].metadata?.ficha ?? {}
+    return Response.json(conImagenes(validarDetalle(rows[0].metadata, porDefecto), esquemaDeFicha(ficha, porDefecto), imagenes.rows))
   } catch (error) {
     console.error('GET /api/nodo/[id]', error)
     return Response.json({ error: 'No se pudo leer el nodo' }, { status: 503 })

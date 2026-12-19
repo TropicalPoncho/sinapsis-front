@@ -135,3 +135,19 @@ export function validarDetalle(metadata: unknown, porDefecto: BloqueDef[], desca
   }
   return out
 }
+
+// D-64: las imágenes subidas (tabla imagenes, en orden de creada_en) van primero en el primer bloque de galería del esquema,
+// delante de las legadas de metadata, hasta 12. Sin filas o sin galería, el detalle queda igual.
+export function conImagenes(detalle: DetalleNodo, esquema: BloqueDef[], filas: { clave: string; alt: string | null }[]): DetalleNodo {
+  const def = esquema.find((b) => b.tipo === 'galeria')
+  if (!def || !filas.length) return detalle
+  const subidas = filas.map((f) => ({ thumb: f.clave, ...(f.alt && { alt: f.alt }) }))
+  const previo = detalle.bloques.find((b) => b.id === def.id)
+  const bloque: Bloque = {
+    id: def.id, nombre: def.nombre, tipo: 'galeria',
+    imagenes: [...subidas, ...(previo?.tipo === 'galeria' ? previo.imagenes : [])].slice(0, 12),
+  }
+  const orden = (b: Bloque) => esquema.findIndex((e) => e.id === b.id)
+  const bloques = [...detalle.bloques.filter((b) => b.id !== def.id), bloque].sort((a, b) => orden(a) - orden(b))
+  return { ...detalle, bloques }
+}

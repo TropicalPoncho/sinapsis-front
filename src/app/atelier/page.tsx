@@ -22,6 +22,9 @@ import { POR_PAGINA } from '../../lib/red/busqueda'
 import type { ReactNode } from 'react'
 import { aceptarSolicitud, borrarVinculo, cancelarSolicitud, quitarPermiso, rechazarSolicitud } from './vinculos'
 import { FormCrecimiento, FormFicha } from './FormFicha'
+import Imagenes from './Imagenes'
+import type { Imagen } from './Imagenes'
+import { r2Configurado } from '../../lib/media/r2'
 import { FormInvitacion, FormReclamo } from './FormInvitacion'
 import { resolverReclamo, revocarInvitacion } from './invitaciones'
 import TablaInvitaciones, { ImportarCsv } from './TablaInvitaciones'
@@ -438,6 +441,8 @@ async function Editor({ uid, nodoId, esAdmin, params, href, deRed }: {
   ]
   const solapa = solapas.find(([s]) => s === params.solapa)?.[0] ?? 'perfil'
   const seccion = params.seccion
+  const { rows: imagenes } = await pool.query<Imagen>('SELECT id, clave, alt FROM imagenes WHERE nodo_id = $1 ORDER BY creada_en, id', [n.id])
+  const esquema = esquemaDeFicha(ficha, esquemaDe(bloquesJson as Record<string, BloqueDef[]>, n.node_type, n.subtipo))
   return (
     <div key={n.id} className="flex flex-col gap-5">
       <header>
@@ -466,8 +471,9 @@ async function Editor({ uid, nodoId, esAdmin, params, href, deRed }: {
       {solapa === 'ficha' && (
         <>
           <FormFicha nodo={{ id: n.id, version, nodeType: n.node_type }}
-            esquema={esquemaDeFicha(ficha, esquemaDe(bloquesJson as Record<string, BloqueDef[]>, n.node_type, n.subtipo))}
+            esquema={esquema}
             contenido={obj(ficha.contenido)} entradas={obj(ficha.entradas)} horario={ficha.horario} />
+          {esquema.some((b) => b.tipo === 'galeria') && <Imagenes nodoId={n.id} imagenes={imagenes} principal={n.thumb} configurado={r2Configurado()} />}
           {crecimiento && (
             <Bloque titulo="Crecimiento">
               <FormCrecimiento nodo={{ id: n.id, version }} config={crecimiento}

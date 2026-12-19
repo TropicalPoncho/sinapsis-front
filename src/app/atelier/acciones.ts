@@ -17,6 +17,7 @@ import { esquemaDe, esquemaDeFicha, HTML, horarioOk, thumbOk, validarDetalle } f
 import type { BloqueDef } from '../../lib/red/detalle'
 import bloquesJson from '../../lib/red/bloques.json'
 import { validarCrecimiento } from '../../lib/crecimiento/config'
+import { PREFIJO } from '../../lib/media/imagenes'
 
 // `campos` devuelve lo tipeado: React 19 resetea el form al terminar la acción y, con un error, se vuelve a mostrar.
 export type Estado = { ok?: true; error?: string; campos?: Record<string, string> } | null
@@ -133,6 +134,10 @@ export async function guardarNodo(_prev: Estado, formData: FormData): Promise<Es
       const { rowCount } = await pool.query('SELECT 1 FROM subtipos WHERE codigo = $1 AND node_type = $2', [subtipo, nodeType])
       if (!rowCount) errores.push(`El subtipo "${subtipo}" no es de ${nodeType}`)
     }
+    if (shape === 'Image' && !thumb) errores.push('La forma Image necesita una imagen')
+    if (thumb.startsWith(PREFIJO) && !(await pool.query('SELECT 1 FROM imagenes WHERE nodo_id = $1 AND clave = $2', [nodoId, thumb])).rowCount) {
+      errores.push('Esa imagen no es una de las subidas de este nodo; elegí la principal en Imágenes')
+    }
     if (errores.length) return { error: errores.join(' · '), campos }
 
     // Compare-and-set (D-62): updated_at como texto, porque pg lo pasa a Date con milisegundos y comparar una Date
@@ -182,6 +187,7 @@ export async function crearNodo(_prev: Estado, formData: FormData): Promise<Esta
     if (subtipo.trim() && !(await pool.query('SELECT 1 FROM subtipos WHERE codigo = $1 AND node_type = $2', [subtipo, nodeType])).rowCount) {
       errores.push(`El subtipo "${subtipo}" no es de ${nodeType}`)
     }
+    if (thumb.startsWith(PREFIJO)) errores.push('Un nodo nuevo todavía no tiene imágenes subidas')
     if (errores.length) return { error: errores.join(' · '), campos }
 
     const error = await transaccion(async (c) => {
@@ -255,7 +261,7 @@ const tipeado = (fd: FormData) =>
   Object.fromEntries([...fd].filter((e): e is [string, string] => typeof e[1] === 'string' && !e[0].startsWith('$')))
 
 // Ficha por bloques (D-58): el mismo borde que el import (validarDetalle + horarioOk), sin descartes. Los nombres de campo los arma
-// FormFicha: `b:<id>` (texto, video), `b:<id>:<i>:thumb|alt` (galería), `b:<id>:<i>:etiqueta|url` (enlaces), `entradas:*`, `horario`.
+// FormFicha: `b:<id>` (texto, video), `b:<id>:<i>:etiqueta|url` (enlaces), `entradas:*`, `horario`.
 export async function guardarFicha(_prev: Estado, formData: FormData): Promise<Estado> {
   const nodoId = texto(formData, 'nodoId')
   const version = texto(formData, 'version')
@@ -283,11 +289,16 @@ export async function guardarFicha(_prev: Estado, formData: FormData): Promise<E
     for (const def of esquemaDeFicha(ficha, porDefecto, descartes)) {
       const k = `b:${def.id}`
       if (def.tipo === 'texto' || def.tipo === 'video') { if (v(k)) contenido[def.id] = v(k); continue }
-      const [a, b, max] = def.tipo === 'galeria' ? ['thumb', 'alt', 12] as const : ['etiqueta', 'url', 10] as const
+      // La galería ya no se edita a mano (se sube en Imágenes): una legada de metadata se conserva tal cual.
+      if (def.tipo === 'galeria') {
+        const previa = (ficha.contenido as Record<string, unknown> | undefined)?.[def.id]
+        if (previa !== undefined) contenido[def.id] = previa
+        continue
+      }
       const filas = []
-      for (let i = 0; i < max; i++) {
-        const x = v(`${k}:${i}:${a}`), y = v(`${k}:${i}:${b}`)
-        if (x || y) filas.push(def.tipo === 'galeria' ? { thumb: x, ...(y && { alt: y }) } : { etiqueta: x, url: y })
+      for (let i = 0; i < 10; i++) {
+        const x = v(`${k}:${i}:etiqueta`), y = v(`${k}:${i}:url`)
+        if (x || y) filas.push({ etiqueta: x, url: y })
       }
       if (filas.length) contenido[def.id] = filas
     }

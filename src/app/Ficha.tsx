@@ -5,10 +5,7 @@ import type { NodoGrafo } from '../types/vista.ts'
 import type { DetalleNodo } from '../lib/red/detalle.ts'
 import type { Seccion } from '../lib/red/menus.ts'
 import { HEX } from './Menus.tsx'
-
-// ponytail: hoy los assets salen de public/; cuando lxs creadxrs suban obras pasa a la URL del bucket R2
-// y no se reescribe ninguna fila (thumb es clave relativa por invariante).
-export const BASE_ASSETS = '/'
+import { urlDeAsset } from '../lib/media/imagenes.ts'
 
 // Por objeto de nodo, no por id: al volver del panel el Shell pide la topología de nuevo (nodos nuevos), así una ficha editada
 // se vuelve a pedir sin recargar la página (04.2-04). Mientras la topología es la misma, se pide una sola vez por nodo.
@@ -71,9 +68,9 @@ export function Ficha({ nodo, secciones, futuro, nodos, hrefDe, onMiembro }: {
           <h3 id={'bloque-' + b.id + '-t'} className="desplegable__titulo">{b.nombre}</h3>
           {b.tipo === 'texto' && <p className="desplegable__texto">{b.texto}</p>}
           {b.tipo === 'galeria' && (
-            <div className="desplegable__galeria">
+            <div className="desplegable__galeria" tabIndex={0} role="region" aria-label={b.nombre}>
               {b.imagenes.map((g) => (
-                <img key={g.thumb} src={BASE_ASSETS + g.thumb} alt={g.alt ?? ''} loading="lazy" />
+                <img key={g.thumb} src={urlDeAsset(g.thumb)} alt={g.alt ?? ''} loading="lazy" decoding="async" />
               ))}
             </div>
           )}
