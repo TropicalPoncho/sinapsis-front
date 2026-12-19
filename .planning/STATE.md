@@ -194,6 +194,7 @@ None yet.
 | 3 | Hotfix de seguridad: nombre de nodo como texto en el tooltip y Next 16 | 2026-12-18 | 034c638 | — |
 | 4 | fast: observabilidad, grupo 1 (Sentry, Web Analytics, Speed Insights) | 2026-12-18 | 0ad9e39 | — |
 | 5 | fast: /privacidad y /terminos | 2026-12-18 | 564f0c6 | — |
+| 6 | fast: la invitación muere si quien la creó pierde el permiso | 2026-12-19 | 55db92e | — |
 
 ### Roadmap Evolution
 
