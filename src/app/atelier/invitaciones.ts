@@ -7,7 +7,7 @@ import { redirect, RedirectType } from 'next/navigation'
 import { usuarioId } from '../../lib/auth'
 import { ID, pool, transaccion } from '../../lib/db'
 import { autorizar, DUENX, EDITORX } from '../../lib/cuentas/autorizar'
-import { hashToken, nuevoToken } from '../../lib/cuentas/invitacion'
+import { hashToken, nuevoToken, VIGENTE } from '../../lib/cuentas/invitacion'
 import { HTML } from '../../lib/red/detalle'
 import { invitacionDias } from '../../lib/cuentas/ajustes'
 
@@ -141,7 +141,7 @@ export async function aceptarInvitacion(token: string) {
     nodo = await transaccion(async (c) => {
       const { rows } = await c.query<{ nodo_id: string; rol: string; creada_por: string }>(
         `UPDATE invitaciones i SET usada_por = $2, usada_en = now()
-          WHERE i.token_hash = $1 AND i.usada_en IS NULL AND i.revocada_en IS NULL AND i.vence_en > now()
+          WHERE i.token_hash = $1 AND ${VIGENTE}
             AND EXISTS (SELECT 1 FROM nodos n WHERE n.id = i.nodo_id AND n.borrado_en IS NULL)
           RETURNING i.nodo_id, i.rol, i.creada_por`,
         [hashToken(token), uid],

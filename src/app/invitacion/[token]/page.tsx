@@ -5,7 +5,7 @@ import { headers } from 'next/headers'
 import { auth } from '../../../lib/auth'
 import { pool } from '../../../lib/db'
 import { DUENX } from '../../../lib/cuentas/autorizar'
-import { hashToken, tokenDeCallback } from '../../../lib/cuentas/invitacion'
+import { hashToken, tokenDeCallback, VIGENTE } from '../../../lib/cuentas/invitacion'
 import { aceptarInvitacion } from '../../atelier/invitaciones'
 import Cerrar from '../../atelier/Cerrar'
 import Entrar from '../../atelier/Entrar'
@@ -20,7 +20,7 @@ export default async function Invitacion({ params, searchParams }: Props) {
   const { rows } = token
     ? await pool.query<{ label: string; rol: string }>(
       `SELECT n.label, i.rol FROM invitaciones i JOIN nodos n ON n.id = i.nodo_id AND n.borrado_en IS NULL
-        WHERE i.token_hash = $1 AND i.usada_en IS NULL AND i.revocada_en IS NULL AND i.vence_en > now()`,
+        WHERE i.token_hash = $1 AND ${VIGENTE}`,
       [hashToken(token)],
     )
     : { rows: [] }
