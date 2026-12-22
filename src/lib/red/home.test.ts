@@ -72,3 +72,10 @@ test('abarca dos componentes cuando la frontera se vacía', () => {
   const s = fraccionHome(ady, { semilla: 's', limite: 20 })
   assert.ok(s.nodos.some((n) => +n.id.slice(1) < 30) && s.nodos.some((n) => +n.id.slice(1) >= 30))
 })
+
+test('con tipos la muestra sale de toda la red, no solo de lo colectivo (04.4)', () => {
+  const s = fraccionHome(ady, { semilla: 's', limite: 20, tipos: ['OBRA', 'EVENTO'] })
+  assert.equal(s.nodos.length, 20)
+  for (const n of s.nodos) assert.ok(n.nodeType === 'OBRA' || n.nodeType === 'EVENTO', n.id)
+  assert.deepEqual(ids(fraccionHome(ady, { semilla: 's', limite: 20, tipos: [] })), ids(fraccionHome(ady, { semilla: 's', limite: 20 })))
+})

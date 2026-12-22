@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { adaptarSubgrafo, contextoCrecimiento } from './adaptador.js';
+import { marcarVinculos, adaptarSubgrafo, contextoCrecimiento } from './adaptador.js';
 
 const tipos = new Set(['Marble', 'Lines', 'Image']);
 
@@ -166,3 +166,12 @@ test('thumb subido sale del bucket y el de public/ no cambia', () => {
     assert.equal(nodes[1].img, '/obras/nudo.png');
     process.env.NEXT_PUBLIC_MEDIA_BASE = antes ?? '';
 });
+
+test('una sola línea por par de neuronas: gana el real y después la prioridad, dentro de lo filtrado', () => {
+  const l = (id, source, target, tipoVinculo, virtual) => ({ id, source, target, tipoVinculo, virtual })
+  const links = [l('1', 'a', 'b', 'PRECEDE'), l('2', 'b', 'a', 'PRODUJO'), l('3', 'a', 'b', 'PRODUJO', true), l('4', { id: 'a' }, { id: 'c' }, 'COMPONE')]
+  const visibles = (tipos) => marcarVinculos(links, tipos).filter((x) => !x.oculto).map((x) => x.id)
+  assert.deepEqual(visibles(null), ['2', '4'])
+  assert.deepEqual(visibles(['OTROS']), ['1', '4'])
+  assert.deepEqual(visibles(['INTEGRA']), [])
+})

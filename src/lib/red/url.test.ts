@@ -245,3 +245,20 @@ test('subgrafoDe: tope — nunca más de LIMITE_VISTA + LIMITE_SUMA y el foco no
 test('subgrafoDe: en la home una obra enfocada se suma', () => {
   assert.ok(ids(sd({ enfocado: 'nudo' })).includes('obra-nudo'))
 })
+
+test('tipos: ida y vuelta, solo en el home, valores desconocidos afuera (04.4)', () => {
+  const e = d('/', '?tipos=evento,nada,obra')
+  assert.deepEqual(e.tipos, ['OBRA', 'EVENTO'])
+  assert.equal(urlDe('/', e), '/?tipos=obra,evento')
+  assert.notEqual(claveVista(e), claveVista(d('/', '')))
+  assert.equal(d('/obra/x', '?tipos=obra').tipos, undefined)
+  assert.deepEqual(d('/obra/x', '?red=_&tipos=obra').tipos, ['OBRA'])
+})
+
+test('el filtro de vínculos viaja en la URL, solo en el home, y no cambia la Vista', () => {
+  const e = d('/', '?vinculos=colaboro,otros,nada')
+  assert.deepEqual(e.vinculos, ['COLABORO_EN', 'OTROS'])
+  assert.equal(urlDe('/', e), '/?vinculos=colaboro,otros')
+  assert.equal(claveVista(e), claveVista(d('/', '')))
+  assert.equal(d('/entidad/x', '?vinculos=colaboro').vinculos, undefined)
+})

@@ -41,10 +41,12 @@ export const esDelHome = (n: NodoGrafo, ady: Adyacencia): boolean =>
 
 export function fraccionHome(
   ady: Adyacencia,
-  { semilla, limite }: { semilla: string; limite: number },
+  { semilla, limite, tipos }: { semilla: string; limite: number; tipos?: readonly NodeType[] },
 ): Subgrafo {
   const rnd = prng(hash(semilla))
-  const candidatos = [...ady.nodos.values()].filter((n) => esDelHome(n, ady))
+  // Con filtro (04.4) los candidatos salen de toda la red; las áreas internas siguen afuera.
+  const entra = (n: NodoGrafo) => tipos?.length ? tipos.includes(n.nodeType) && duenasDe(ady, n.id).length === 0 : esDelHome(n, ady)
+  const candidatos = [...ady.nodos.values()].filter(entra)
   const elegidos = new Map<string, NodoGrafo>()
   const elegir = (xs: NodoGrafo[]) => xs[Math.floor(rnd() * xs.length)]
 
@@ -53,7 +55,7 @@ export function fraccionHome(
     for (const id of elegidos.keys()) {
       for (const v of [...(ady.sale.get(id) ?? []), ...(ady.entra.get(id) ?? [])]) {
         const otro = ady.nodos.get(v.origen === id ? v.destino : v.origen)
-        if (otro && esDelHome(otro, ady) && !elegidos.has(otro.id)) out.set(otro.id, otro)
+        if (otro && entra(otro) && !elegidos.has(otro.id)) out.set(otro.id, otro)
       }
     }
     return [...out.values()]

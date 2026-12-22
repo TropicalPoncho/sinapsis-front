@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { ArrowDown01FreeIcons, ArrowRight02FreeIcons, Cancel01FreeIcons, UnfoldLessFreeIcons, UnfoldMoreFreeIcons } from '@hugeicons/core-free-icons'
+import { ArrowDown01FreeIcons, ArrowRight02FreeIcons, Cancel01FreeIcons, UnfoldLessFreeIcons, UnfoldMoreFreeIcons, UserIcon } from '@hugeicons/core-free-icons'
 import type { RefObject } from 'react'
 import type { Adyacencia } from '../lib/vista/adyacencia.ts'
 import type { IndiceSlugs } from '../lib/red/slugs.ts'
@@ -22,6 +22,7 @@ import type { Paso } from '../lib/red/historial.ts'
 import { Ficha } from './Ficha.tsx'
 import { Historial } from './Historial.tsx'
 import { MenuLateral, MenuSuperior } from './Menus.tsx'
+import Explorar from './Explorar.tsx'
 
 // Único lector del vocabulario de roles (D-32): un solo cast del JSON.
 const roles = rolesJson as VocabularioRoles
@@ -312,10 +313,24 @@ export default function Overlay({ estado, mostrado, ady, idx, escena, fase, erro
 
       {/* UI-23: la entrada al panel privado. Es un Link de Next (no navegar): /atelier sí renderiza y el Shell se queda en esta red.
           `desde=red` hace que Cerrar sea Atrás (Decisión 5 de 04.2-04). */}
-      <nav className="fixed right-2 top-1 z-[45] flex gap-3 text-xs text-white/60">
-        <Link href="/privacidad" className="hover:text-white">Privacidad</Link>
-        <Link href="/atelier?desde=red" className="hover:text-white">Atelier</Link>
-      </nav>
+      {/* La cuenta, arriba a la derecha; lo legal, chico abajo y solo cuando el panel no ocupa ese lugar. */}
+      <Link href="/atelier?desde=red" className="cuenta">
+        <HugeiconsIcon icon={UserIcon} size={15} strokeWidth={1.8} aria-hidden="true" />
+        Atelier
+      </Link>
+      {!visible && <Link href="/privacidad" className="legal">Privacidad</Link>}
+
+      {ady && fase !== 'cargando' && estado.red === null && estado.enfocado === null && (
+        <Explorar
+          ady={ady}
+          tipos={estado.tipos ?? []}
+          vacio={escena !== null && escena.sub.nodos.length === 0}
+          onTipos={(tipos) => navegar(urlDe('/', { ...estado, tipos }), 'reemplazo')}
+          vinculos={estado.vinculos ?? []}
+          onVinculos={(vinculos) => navegar(urlDe('/', { ...estado, vinculos }), 'reemplazo')}
+          onElegir={(id) => irA(id, false)}
+        />
+      )}
 
       {itemsHistorial.length > 0 && <Historial items={itemsHistorial} conMenu={hayMenu} onElegir={irAPaso} />}
 

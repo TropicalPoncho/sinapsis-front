@@ -30,6 +30,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 4.1: Expandir nodo y secciones derivadas** (INSERTED) (2026-11-26) - Ficha expandida sobre el canvas, acciones derivadas de los datos, secciones por rol, portfolio por tipo de nodo y vigencia de los vínculos
 - [ ] **Phase 4.2: Cuentas y carga desde la web** (INSERTED) - Login por invitación, panel, carga y edición de lo propio, solicitudes de vínculo, nickname único por entidad
 - [ ] **Phase 4.3: Imágenes en las obras: subida a R2 y galería** (INSERTED) - Subida de imágenes por dueñx/editorx, imagen principal, galería con scroll en la ficha
+- [ ] **Phase 4.4: Buscar y filtrar la red** (INSERTED) - Buscador por nombre y botones por tipo de nodo en el home
 - [ ] **Phase 5: Tropical Poncho Launch** - tropicalponcho.art live as the ENTIDAD profile page, on real migrated data, no special-cased code
 
 ## Phase Details
@@ -198,6 +199,13 @@ Plans:
 - [ ] 04.3-04-PLAN.md — Galería como tira con scroll accesible, uploader completo (alt, aviso de ubicación, límites, cupo, modo sin R2) y la ficha que conserva la galería legada (wave 3)
 - [ ] 04.3-05-PLAN.md — Auditoría ponytail de la fase, gate de autorización de las acciones nuevas y re-smoke de 28 puntos con casos negativos (wave 4)
 - [ ] 04.3-06-PLAN.md — ADRs D-63..D-67 y diagramas en Notion, docs sin drift, runbook hacia producción, recorrido del dueño y decisión sobre 008 en Neon (wave 5)
+
+### Phase 04.4: Buscar y filtrar la red (INSERTED)
+
+**Goal:** Desde el home, quien visita busca un nodo por nombre y filtra toda la red por tipo de nodo. Decisiones en `04.4-CONTEXT.md` (2026-12-20).
+**Requirements**: BUSC-01, BUSC-05
+**Depends on:** Phase 4
+**Plans:** TBD
 
 ### Phase 5: Tropical Poncho Launch
 

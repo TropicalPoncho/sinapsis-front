@@ -131,6 +131,8 @@ AUTH, OBRA-01/03 y VINC pasaron a v1 en la Fase 4.2.
 
 ### Descubrimiento
 
+- BUSC-01 y BUSC-05 pasaron a v1 en la Fase 4.4.
+- **BUSC-05**: El visitante filtra toda la red por tipo de nodo desde el home
 - **BUSC-01**: El visitante busca por nombre de entidad o de obra
 - **BUSC-02**: El visitante filtra la red por disciplina artística
 - **BUSC-03**: El visitante filtra la red por región geográfica

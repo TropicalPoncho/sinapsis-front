@@ -18,6 +18,16 @@ try {
   const o = await leer(clave)
   paso('lee tamaño y firma', o?.total === png.length && firma(o.bytes) === 'png')
   paso('se ve por la URL pública', (await fetch(urlDeAsset(clave))).ok)
+  // CORS: el navegador sube con PUT y la neurona pide la imagen en modo CORS. El stub no tiene la regla del bucket.
+  for (const origin of ['http://localhost:3000', 'https://sinapsis.tropicalponcho.art']) {
+    const pre = await fetch(await presignarPut(clave, 'image/png', png.length), {
+      method: 'OPTIONS', headers: { origin, 'access-control-request-method': 'PUT', 'access-control-request-headers': 'content-type' },
+    })
+    const get = await fetch(urlDeAsset(clave), { headers: { origin } })
+    const permite = (r) => ['*', origin].includes(r.headers.get('access-control-allow-origin'))
+    paso(`CORS de subida para ${origin}`, pre.ok && permite(pre))
+    paso(`CORS de lectura para ${origin}`, get.ok && permite(get))
+  }
 } finally {
   await borrar(clave)
   paso('borra', (await leer(clave)) === null)

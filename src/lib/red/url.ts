@@ -12,7 +12,17 @@ export interface EstadoRed {
   semilla: string | null
   raiz: boolean | null
   puentes: boolean | null
+  // Filtro por tipo, solo del home (`?tipos=obra,evento`); ausente = el criterio por defecto de `esDelHome`.
+  tipos?: NodeType[]
+  // Qué líneas se ven, solo del home (`?vinculos=produjo,integra`); ausente = todas. No cambia la Vista.
+  vinculos?: GrupoVinculo[]
 }
+
+export type GrupoVinculo = TipoVinculo | 'OTROS'
+export const VINCULOS_FILTRABLES: readonly GrupoVinculo[] = ['PRODUJO', 'CORREALIZO', 'COLABORO_EN', 'INTEGRA', 'INSPIRO', 'OTROS']
+const enUrl = (g: GrupoVinculo) => g.toLowerCase().replace('_en', '')
+
+export const TIPOS_FILTRABLES: readonly NodeType[] = ['ENTIDAD', 'OBRA', 'EVENTO', 'AGRUPACION']
 
 // Cota PERF-01: tope de nodos por Vista. Con 100 la entrada a Tropical ya iba lenta (cada nodo es
 // un draw call y los puentes suman vínculos); 40 sale de esa medición, reajustar con GPU real.
@@ -71,7 +81,11 @@ export function estadoDesdeUrl(pathname: string, search: string): EstadoRed {
   const raiz = rz === '0' ? false : rz === '1' ? true : null
   const pt = q.get('puentes')
   const puentes = pt === '0' ? false : pt === '1' ? true : null
-  return { enfocado, red, prof, semilla, raiz, puentes }
+  const pedidos = red === null ? q.get('tipos')?.split(',') : undefined
+  const tipos = TIPOS_FILTRABLES.filter((t) => pedidos?.includes(t.toLowerCase()))
+  const lineas = red === null ? q.get('vinculos')?.split(',') : undefined
+  const vinculos = VINCULOS_FILTRABLES.filter((g) => lineas?.includes(enUrl(g)))
+  return { enfocado, red, prof, semilla, raiz, puentes, ...(tipos.length > 0 && { tipos }), ...(vinculos.length > 0 && { vinculos }) }
 }
 
 export function urlDe(path: string, e: EstadoRed): string {
@@ -81,12 +95,14 @@ export function urlDe(path: string, e: EstadoRed): string {
   if (e.semilla !== null) q.set('semilla', e.semilla)
   if (e.raiz !== null) q.set('raiz', e.raiz ? '1' : '0')
   if (e.puentes !== null) q.set('puentes', e.puentes ? '1' : '0')
-  const s = q.toString()
+  if (e.red === null && e.tipos?.length) q.set('tipos', e.tipos.join(',').toLowerCase())
+  if (e.red === null && e.vinculos?.length) q.set('vinculos', e.vinculos.map(enUrl).join(','))
+  const s = q.toString().replaceAll('%2C', ',')
   return s ? `${path}?${s}` : path
 }
 
 export const claveVista = (e: EstadoRed): string =>
-  `${e.red ?? '_'}|${e.prof ?? ''}|${e.semilla ?? ''}|${e.raiz ?? ''}|${e.puentes ?? ''}`
+  `${e.red ?? '_'}|${e.prof ?? ''}|${e.semilla ?? ''}|${e.raiz ?? ''}|${e.puentes ?? ''}|${e.tipos?.join(',') ?? ''}`
 
 // Identidad completa de un estado (Vista + foco): lo que la cola del puente y el Overlay comparan.
 export const claveEstado = (e: EstadoRed): string => claveVista(e) + '|' + (e.enfocado ?? '')
@@ -141,7 +157,7 @@ export function subgrafoDe(
 ): { sub: Subgrafo; sumados: string[] } {
   const redId = estado.red ? idx.idPorSlug.get(estado.red) ?? null : null
   const base = redId === null
-    ? fraccionHome(ady, { semilla, limite: limiteHome })
+    ? fraccionHome(ady, { semilla, limite: limiteHome, tipos: estado.tipos })
     : resolverVista(ady, vistaDe(estado, redId, ady.nodos.get(redId)?.nodeType, agrupadoresDe(ady, redId).length > 0, obrasDe(ady, redId).length > 0))
   const enBase = new Set(base.nodos.map((n) => n.id))
   const focoId = estado.enfocado ? idx.idPorSlug.get(estado.enfocado) : undefined

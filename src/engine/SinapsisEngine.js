@@ -12,7 +12,7 @@ import { CameraController } from './graph/cameraController.js';
 import { AnimationManager } from './graph/animationManager.js';
 import { Background } from './graph/background.js';
 import { GLOBAL_DEFAULT_SETTINGS, ANIMATION_SETTINGS, CRECIMIENTO_SETTINGS } from './graph/constants.js';
-import { adaptarSubgrafo, contextoCrecimiento } from './adaptador.js';
+import { adaptarSubgrafo, contextoCrecimiento, marcarVinculos } from './adaptador.js';
 import { fuerzaGravedad } from './graph/utils.js';
 import { clasificarCambio, pinear, fusionar, desvanecerYQuitar, sembrarJuntoAVecinos } from './graph/transiciones.js';
 import { estructuraDe } from '../lib/crecimiento/estructura.ts';
@@ -123,6 +123,7 @@ export class SinapsisEngine {
                 const objetoLink = this.threeObjectManager.createObject(link);
                 if (!objetoLink) return null; // createObject ya logueó el error del constructor
                 link._threeObj = objetoLink;
+                objetoLink.mesh.visible = !link.oculto; // ver marcarVinculos
                 return objetoLink.mesh;
             })
             // El retorno `true` le dice a la librería que la geometría ya está actualizada
@@ -355,6 +356,18 @@ export class SinapsisEngine {
         this._handlers[evento]?.forEach(h => h(payload));
     }
 
+    /** Filtro de líneas del home (`?vinculos=`): muestra u oculta sin tocar nodos, layout ni cámara. */
+    setVinculos(tipos) {
+        this._vinculos = tipos;
+        this._marcarVinculos();
+    }
+
+    _marcarVinculos() {
+        for (const l of marcarVinculos(this.graph.graphData().links, this._vinculos)) {
+            if (l._threeObj?.mesh) l._threeObj.mesh.visible = !l.oculto;
+        }
+    }
+
     // nodoEnfocado: undefined no toca el foco, null desenfoca, un id enfoca.
     // NO es reentrante: el puente serializa las llamadas (UI-10).
     // `raiz`: id de la red (la raíz de la Vista), de la URL. Solo la usa D-53 para saber si la escena es la red del evento que crece.
@@ -406,6 +419,7 @@ export class SinapsisEngine {
                 this._idsEntrando = new Set(entran.map(n => n.id));
                 await desvanecerYQuitar(this.threeObjectManager, salen.map(n => n.id), ANIMATION_SETTINGS.NODE_FADE_DURATION);
                 this.graph.graphData({ nodes: fusionar(quedan, entran), links: datos.links });
+                this._marcarVinculos();
                 await this._liberarTrasDigest(datos.nodes.map(n => n.id)); // MOTR-07
                 // ponytail: los nodos filtrados quedan pineados (no se llama soltarPin); si una
                 // Vista futura los necesita libres para volver a responder a fuerzas, ahí se
@@ -428,6 +442,7 @@ export class SinapsisEngine {
                 for (const l of this.graph.graphData().links) linksPorId.set(l.id, l);
                 for (const l of datos.links) linksPorId.set(l.id, l);
                 this.graph.graphData({ nodes: [...actuales, ...entran], links: [...linksPorId.values()] });
+                this._marcarVinculos();
                 // Sin animación de entrada propia en esta fase: la promesa resuelve apenas
                 // graphData() termina de aplicarse — no hay fundido para 'aditivo' (CONTEXT.md).
                 // Mientras crecen desde 0 la física los acomoda (los presentes están pineados): el
@@ -444,6 +459,7 @@ export class SinapsisEngine {
                 this._anclarCrecimiento(datos.nodes, ctx);
                 performance.mark('sinapsis:graphData:inicio'); // PERF-01: dónde se va el tiempo de carga
                 this.graph.graphData(datos);
+                this._marcarVinculos();
                 performance.mark('sinapsis:graphData:fin');
                 // El objeto del enfocado ya no existe en la escena. Sin foco nuevo se suelta y el
                 // área segura vuelve a 0 acá, bajo el negro: si no, la red interna aparece corrida

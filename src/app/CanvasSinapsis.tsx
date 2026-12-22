@@ -196,5 +196,11 @@ export default function CanvasSinapsis({ ady, idx, estado, escena, llegadaRef, p
     });
   }, [ady, idx, estado, escena, llegadaRef, onFase, onMostrar]);
 
+  // El filtro de líneas no es una Vista nueva: va aparte de la coreografía de navegación.
+  const vinculos = estado.vinculos?.join(',') ?? ''
+  useEffect(() => {
+    void motorListo.current.then((e) => e.setVinculos(vinculos ? vinculos.split(',') : null));
+  }, [vinculos]);
+
   return <div ref={ref} aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: 0 }} />;
 }
