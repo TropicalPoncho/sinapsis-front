@@ -195,6 +195,7 @@ None yet.
 | 4 | fast: observabilidad, grupo 1 (Sentry, Web Analytics, Speed Insights) | 2026-12-18 | 0ad9e39 | — |
 | 5 | fast: /privacidad y /terminos | 2026-12-18 | 564f0c6 | — |
 | 6 | fast: la invitación muere si quien la creó pierde el permiso | 2026-12-19 | 55db92e | — |
+| 7 | fast: tests en CI (GitHub Actions con Postgres descartable) | 2026-12-19 | — | — |
 
 ### Roadmap Evolution
 

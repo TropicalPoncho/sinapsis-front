@@ -9,6 +9,7 @@ import { revalidatePath } from 'next/cache'
 import { auth, usuarioId } from '../../lib/auth'
 import { choca, ID, pool, transaccion } from '../../lib/db'
 import { autorizar, DUENX } from '../../lib/cuentas/autorizar'
+import { topeAlcanzado } from '../../lib/cuentas/limites'
 import { destinoEntradaValido } from '../../lib/cuentas/invitacion'
 import { emailValido } from '../../lib/cuentas/csvEmails'
 import { erroresNodo, SHAPES_VALIDAS, vizParamsDe } from '../../lib/red/validar'
@@ -189,6 +190,8 @@ export async function crearNodo(_prev: Estado, formData: FormData): Promise<Esta
     }
     if (thumb.startsWith(PREFIJO)) errores.push('Un nodo nuevo todavía no tiene imágenes subidas')
     if (errores.length) return { error: errores.join(' · '), campos }
+    const tope = await topeAlcanzado(pool, uid, 'nodos')
+    if (tope) return { error: tope, campos }
 
     const error = await transaccion(async (c) => {
       let final = slug
