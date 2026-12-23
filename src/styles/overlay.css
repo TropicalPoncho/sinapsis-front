@@ -383,7 +383,7 @@
 
 /* Buscador y filtro por tipo del home (04.4): una fila chica arriba, bajo el título; la red queda libre. El buscador es una
    lupa que se abre al tocarla (referencias de 21st: Expanding Search, Beam Search Bar y Chip Group, rehechas en CSS). */
-.explorar { position: fixed; z-index: 40; top: 72px; left: 24px; right: 24px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+.explorar { position: fixed; z-index: 40; top: 84px; left: 24px; right: 24px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
 .explorar > * { pointer-events: auto; }
 .explorar__aviso { position: absolute; top: calc(100% + 8px); left: 0; margin: 0; font-size: 13px; }
 .explorar__buscador { position: relative; flex: none; width: 34px; transition: width .3s cubic-bezier(.22,1,.36,1); }
