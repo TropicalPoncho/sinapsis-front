@@ -317,7 +317,7 @@ export default function Overlay({ estado, mostrado, ady, idx, escena, fase, erro
       {/* La cuenta, arriba a la derecha; lo legal, chico abajo y solo cuando el panel no ocupa ese lugar. */}
       <Link href="/atelier?desde=red" className="cuenta">
         <HugeiconsIcon icon={UserIcon} size={15} strokeWidth={1.8} aria-hidden="true" />
-        Atelier
+        <span>Atelier</span>
       </Link>
       {!visible && <Link href="/privacidad" className="legal">Privacidad</Link>}
 
