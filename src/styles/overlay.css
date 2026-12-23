@@ -427,6 +427,11 @@
 .explorar__vinculos button:hover, .explorar__vinculos button[aria-pressed="true"] { background: rgba(255,0,128,.2); color: #fff; }
 .explorar__vinculos i { width: 14px; height: 3px; border-radius: 2px; flex: none; }
 @media (max-width: 800px) { .explorar { top: 60px; left: 12px; right: 12px; } }
+/* Desde este ancho entra en la misma línea que la palabra Sinapsis (logo de 285px en 24px, centro a 42px); abajo de eso va en su propia fila. */
+@media (min-width: 1140px) {
+  .explorar { top: 25px; left: 333px; right: 66px; }
+  .overlay--historial .explorar { left: 373px; }
+}
 @media (prefers-reduced-motion: reduce) { .explorar__buscador { transition: none; } .explorar__buscador:focus-within::after { animation: none; background-position: 50% 0; } .explorar__check, .explorar__check path, .explorar__tipos button { transition: none; } }
 
 /* Editor de forma: el atelier se corre y deja ver el canvas, donde el motor dibuja la vista previa. */
