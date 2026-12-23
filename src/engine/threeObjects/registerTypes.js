@@ -3,6 +3,7 @@
 // El ThreeObject "Like Fire" queda fuera a propósito: declara `type` de instancia, no `static type`,
 // así que tampoco se registraba en collectiveConscience, y su valor colisionaría con PerlinThreeObject.
 import { ThreeObjectManager } from './ThreeObjectManager.js';
+import { BlackHoleThreeObject } from './blackHoleThreeObject.js';
 import { CrecimientoThreeObject } from './crecimientoThreeObject.js';
 import { CrossedLinesThreeObject } from './crossedLinesThreeObject.js';
 import { FireThreeObject } from './fireThreeObject.js';
@@ -15,12 +16,14 @@ import { NoiseThreeObject } from './noiseThreeObject.js';
 import { ParticlesThreeObject } from './particlesThreeObject.js';
 import { PerlinNoiseThreeObject } from './perlinNoiseThreeObject.js';
 import { PerlinThreeObject } from './perlinThreeObject.js';
+import { PortalThreeObject } from './portalThreeObject.js';
 import { SimpleTextThreeObject } from './simpleTextThreeObject.js';
 import { TextThreeObject } from './textThreeObject.js';
 import { TwistThreeObject } from './twistThreeObject.js';
 import { WaveLineThreeObject } from './waveLineThreeObject.js';
 
 const types = [
+    BlackHoleThreeObject, PortalThreeObject,
     CrecimientoThreeObject, CrossedLinesThreeObject, FireThreeObject, ImageThreeObject, LightsThreeObject,
     LinesThreeObject, LinkThreeObject, MarbleThreeObject, NoiseThreeObject,
     ParticlesThreeObject, PerlinNoiseThreeObject, PerlinThreeObject,

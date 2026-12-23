@@ -404,3 +404,12 @@
 .explorar__vinculos i { width: 14px; height: 3px; border-radius: 2px; flex: none; }
 @media (max-width: 800px) { .explorar { top: 60px; left: 12px; right: 12px; } }
 @media (prefers-reduced-motion: reduce) { .explorar__buscador { transition: none; } .explorar__buscador:focus-within::after { animation: none; background-position: 50% 0; } .explorar__check, .explorar__check path, .explorar__tipos button { transition: none; } }
+
+/* Editor de forma: el atelier se corre y deja ver el canvas, donde el motor dibuja la vista previa. */
+.atelier:has([data-vista-previa]) { left: 42%; }
+.previa { position: fixed; top: 0; left: 0; width: 42%; height: 100%; z-index: 50; cursor: grab; touch-action: none; }
+body:has([data-vista-previa]) .overlay { visibility: hidden; }
+@media (max-width: 799px) {
+  .atelier:has([data-vista-previa]) { left: 0; top: 40%; }
+  .previa { width: 100%; height: 40%; }
+}

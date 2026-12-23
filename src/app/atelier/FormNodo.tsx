@@ -2,11 +2,12 @@
 // Editor de un nodo que controlás (AUTH-04, OBRA-01). El node_type se muestra pero no se edita (Decisión 1 de 04.2-04).
 import { useActionState, useState } from 'react'
 import { borrarNodo, crearNodo, guardarNodo, renombrarSlug } from './acciones'
+import EditorForma from './EditorForma'
 import { BOTON, CAMPO, ETIQUETA } from './estilos'
 
 export type NodoEditable = {
   id: string; version: string; nodeType: string; label: string; descripcion: string; subtipo: string; fecha: string
-  disciplina: string; thumb: string; color: string; shape: string
+  disciplina: string; thumb: string; color: string; shape: string; controles: Record<string, string>
 }
 
 
@@ -17,7 +18,7 @@ export default function FormNodo({ nodo, subtipos, shapes, puedeBorrar, deRed }:
   const [borrado, borrar, borrando] = useActionState(borrarNodo, null)
   // React 19 resetea el form al terminar la acción: con un error, el valor vuelve a lo tipeado y no se pierde.
   // Un <select> toma defaultValue solo al montarse (el reset volvería a la opción original): por eso lleva key={valor}.
-  const v = (k: keyof NodoEditable) => estado?.campos?.[k] ?? nodo[k]
+  const v = (k: Exclude<keyof NodoEditable, 'controles'>) => estado?.campos?.[k] ?? nodo[k]
   return (
     <>
     <form action={accion} className="flex flex-col gap-3">
@@ -43,16 +44,8 @@ export default function FormNodo({ nodo, subtipos, shapes, puedeBorrar, deRed }:
       <label className={ETIQUETA}>Imagen (clave relativa en minúscula, por ejemplo obras/nudo.png)
         <input key={nodo.thumb} name="thumb" defaultValue={v('thumb')} className={CAMPO} />
       </label>
-      <div className="flex gap-4">
-        <label className={ETIQUETA}>Color
-          <input type="color" name="color" defaultValue={v('color')} className="h-10 w-16 bg-transparent" />
-        </label>
-        <label className={ETIQUETA}>Forma
-          <select key={v('shape')} name="shape" defaultValue={v('shape')} className={CAMPO}>
-            {shapes.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </label>
-      </div>
+      <EditorForma nombre={nodo.label} shapes={shapes} thumb={nodo.thumb}
+        inicial={{ shape: nodo.shape, color: nodo.color, ...nodo.controles }} />
       <div className="flex items-center gap-3">
         <button type="submit" disabled={pendiente} className={BOTON}>
           {pendiente ? 'Guardando…' : 'Guardar'}

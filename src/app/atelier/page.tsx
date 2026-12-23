@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usuarioId } from '../../lib/auth'
 import { ID, pool } from '../../lib/db'
 import { autorizar, DUENX, EDITORX } from '../../lib/cuentas/autorizar'
-import { SHAPES_VALIDAS } from '../../lib/red/validar'
+import { CONTROLES, SHAPES_VALIDAS } from '../../lib/red/validar'
 import { esquemaDe, esquemaDeFicha } from '../../lib/red/detalle'
 import type { BloqueDef } from '../../lib/red/detalle'
 import bloquesJson from '../../lib/red/bloques.json'
@@ -56,7 +56,7 @@ export default async function Atelier({ searchParams }: { searchParams: Promise<
   const uid = await usuarioId()
   const deRed = params.desde === 'red'
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-[#0d0d10] text-white [color-scheme:dark] [font-family:Gotham,sans-serif]">
+    <div className="atelier fixed inset-0 z-50 overflow-y-auto bg-[#0d0d10] text-white [color-scheme:dark] [font-family:Gotham,sans-serif]">
       {uid ? <ConSesion uid={uid} params={params} deRed={deRed} /> : (
         <main className="mx-auto flex min-h-full max-w-[420px] flex-col justify-center gap-4 px-6 py-10">
           <header className="flex items-center justify-between"><h1 className="text-xl">Tu atelier</h1><Cerrar desde={deRed} /></header>
@@ -390,10 +390,11 @@ async function Editor({ uid, nodoId, esAdmin, params, href, deRed }: {
   const { rows } = await pool.query<{
     id: string; node_type: string; label: string; slug: string; descripcion_breve: string | null; subtipo: string; fecha: string | null
     disciplina: string | null; thumb: string | null; color: string | null; shape: string | null; version: string | null
+    viz_params: Record<string, unknown>
     ficha: Record<string, unknown> | null
   }>(
     `SELECT id, node_type, label, slug, descripcion_breve, subtipo, to_char(fecha, 'YYYY-MM-DD') AS fecha, disciplina, thumb,
-            viz_params->>'color' AS color, viz_params->>'shape' AS shape, updated_at::text AS version, metadata->'ficha' AS ficha
+            viz_params->>'color' AS color, viz_params->>'shape' AS shape, viz_params, updated_at::text AS version, metadata->'ficha' AS ficha
        FROM nodos WHERE id = $1 AND borrado_en IS NULL`,
     [nodoId],
   )
@@ -464,6 +465,7 @@ async function Editor({ uid, nodoId, esAdmin, params, href, deRed }: {
             id: n.id, version, nodeType: n.node_type, label: n.label, descripcion: n.descripcion_breve ?? '',
             subtipo: n.subtipo, fecha: n.fecha ?? '', disciplina: n.disciplina ?? '', thumb: n.thumb ?? '',
             color: n.color ?? '#ffffff', shape: n.shape ?? '',
+            controles: Object.fromEntries(CONTROLES.map((c) => [c.clave, String(n.viz_params[c.clave] ?? c.defecto)])),
           }} />
           <Bloque titulo="Dirección del nodo"><FormSlug nodo={{ id: n.id, version, slug: n.slug }} /></Bloque>
         </>

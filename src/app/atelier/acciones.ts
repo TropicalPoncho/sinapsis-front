@@ -12,7 +12,7 @@ import { autorizar, DUENX } from '../../lib/cuentas/autorizar'
 import { topeAlcanzado } from '../../lib/cuentas/limites'
 import { destinoEntradaValido } from '../../lib/cuentas/invitacion'
 import { emailValido } from '../../lib/cuentas/csvEmails'
-import { erroresNodo, SHAPES_VALIDAS, vizParamsDe } from '../../lib/red/validar'
+import { CONTROLES, erroresNodo, escalaresDe, SHAPES_VALIDAS, vizParamsDe } from '../../lib/red/validar'
 import { slugCandidato, slugValido } from '../../lib/red/slugs'
 import { esquemaDe, esquemaDeFicha, HTML, horarioOk, thumbOk, validarDetalle } from '../../lib/red/detalle'
 import type { BloqueDef } from '../../lib/red/detalle'
@@ -111,7 +111,7 @@ export async function guardarNodo(_prev: Estado, formData: FormData): Promise<Es
   const nodoId = texto(formData, 'nodoId')
   const version = texto(formData, 'version')
   const campos = Object.fromEntries(
-    ['label', 'descripcion', 'subtipo', 'fecha', 'disciplina', 'thumb', 'color', 'shape'].map((k) => [k, texto(formData, k)]),
+    ['label', 'descripcion', 'subtipo', 'fecha', 'disciplina', 'thumb', 'color', 'shape', ...CONTROLES.map((c) => c.clave)].map((k) => [k, texto(formData, k)]),
   )
   const { label, descripcion, subtipo, fecha, disciplina, thumb, color, shape } = campos
 
@@ -143,14 +143,14 @@ export async function guardarNodo(_prev: Estado, formData: FormData): Promise<Es
 
     // Compare-and-set (D-62): updated_at como texto, porque pg lo pasa a Date con milisegundos y comparar una Date
     // perdería los microsegundos (todo guardado daría conflicto). Versión vacía = el nodo nunca se editó (NULL).
-    // viz_params: solo color y forma; speed, noise y seed quedan como estaban (el CHECK de escalares es la última red).
+    // viz_params: color, forma y los controles de esa forma (dentro de rango); noise, seed y lo demás quedan como estaban.
     const { rowCount } = await pool.query(
       `UPDATE nodos SET label = $2, descripcion_breve = $3, subtipo = $4, fecha = $5, disciplina = $6, thumb = $7,
-              viz_params = viz_params || jsonb_build_object('color', $8::text, 'shape', $9::text),
-              updated_by = $10, updated_at = now()
-        WHERE id = $1 AND borrado_en IS NULL AND updated_at::text IS NOT DISTINCT FROM NULLIF($11, '')`,
+              viz_params = viz_params || $8::jsonb,
+              updated_by = $9, updated_at = now()
+        WHERE id = $1 AND borrado_en IS NULL AND updated_at::text IS NOT DISTINCT FROM NULLIF($10, '')`,
       [nodoId, label.trim(), descripcion.trim() || null, subtipo, fecha || null, disciplina.trim() || null, thumb || null,
-        color, shape, uid, version],
+        JSON.stringify({ color, shape, ...escalaresDe(shape, campos) }), uid, version],
     )
     if (!rowCount) return { error: 'Otra persona cambió esto, recargá', campos }
   } catch (e) {

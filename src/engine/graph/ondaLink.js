@@ -13,6 +13,9 @@ const RIGHT = new THREE.Vector3(1, 0, 0);
 // Escribe la onda dentro de la línea DEFAULT de la librería (su objeto/material), en vez de
 // reemplazar el mesh. Extremos fijos en start/end por el envelope sin(t*PI).
 export function escribirOnda(line, start, end, params = ONDA_DEFAULT) {
+    // Con el layout en 2 dimensiones (`?estilo=plano`) los puntos no traen z: sin esto la geometría sale NaN y la línea no se ve.
+    start = { x: start.x, y: start.y, z: start.z || 0 };
+    end = { x: end.x, y: end.y, z: end.z || 0 };
     const { amplitude, frequency, speed, segments } = { ...ONDA_DEFAULT, ...params };
     const n = segments + 1;
     let pos = line.geometry.getAttribute('position');

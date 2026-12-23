@@ -89,6 +89,11 @@ export function adaptarSubgrafo(subgrafo, tiposValidos = ThreeObjectManager.getT
         if (nodo.vizParams?.noise !== undefined) node.noise = nodo.vizParams.noise;
         if (nodo.vizParams?.seed !== undefined) node.seed = nodo.vizParams.seed;
         if (nodo.thumb) node.img = urlDeAsset(nodo.thumb);
+        // `size` es un multiplicador: entra como `escala` porque `size` es la medida base interna de cada forma
+        if (nodo.vizParams?.size !== undefined) node.escala = nodo.vizParams.size;
+        for (const clave of ['lineCount', 'ringCount', 'openingWidth']) {
+            if (nodo.vizParams?.[clave] !== undefined) node[clave] = nodo.vizParams[clave];
+        }
 
         return node;
     });

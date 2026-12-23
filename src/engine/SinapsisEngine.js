@@ -7,6 +7,7 @@ import { resolveTHREE } from './threeObjects/threeGlobal.js';
 const THREE = resolveTHREE();
 import { ThreeObjectManager } from './threeObjects/ThreeObjectManager.js';
 import { ThreeObject } from './threeObjects/ThreeObject.js';
+import { FONDO_NEURONA, TuboVinculo, lucesDeFondo } from './threeObjects/neurona.js';
 import './threeObjects/registerTypes.js';        // efecto: registra los 16 tipos
 import { CameraController } from './graph/cameraController.js';
 import { AnimationManager } from './graph/animationManager.js';
@@ -41,7 +42,7 @@ export class SinapsisEngine {
                 etiqueta.textContent = n.name;
                 return etiqueta;
             })
-            .numDimensions(GLOBAL_DEFAULT_SETTINGS.numDimensions)
+            .numDimensions(opciones.estilo === 'plano' ? 2 : GLOBAL_DEFAULT_SETTINGS.numDimensions)
             .dagLevelDistance(GLOBAL_DEFAULT_SETTINGS.dagLevelDistance)
             // Sólo fijable al construir: cambiarlo después de la primera carga rompe el tick
             // (three-forcegraph#layoutTick llama a state.layout['tick'|'step'] según este valor,
@@ -71,6 +72,12 @@ export class SinapsisEngine {
         // (cae directo a position.set(), que sí existe) y onPointerUp sigue leyendo .x de un
         // Vector2 real. Sacar este Proxy el día que se actualice three.js con el fix del issue.
         const controls = this.graph.controls();
+        // `?estilo=plano`: el mismo motor con el layout en 2 dimensiones, visto de frente; arrastrar desplaza en vez de girar.
+        if (opciones.estilo === 'plano') {
+            controls.enableRotate = false;
+            controls.mouseButtons.LEFT = THREE.MOUSE.PAN;
+            controls.touches.ONE = THREE.TOUCH.PAN;
+        }
         if (controls?._pointerPositions) {
             controls._pointerPositions = new Proxy(controls._pointerPositions, {
                 get: (target, prop) => {
@@ -95,7 +102,10 @@ export class SinapsisEngine {
         this.camera = this.graph.camera();
         this.renderer = this.graph.renderer();
         this.scene = this.graph.scene();
-        this.background = new Background(this.scene);
+        if (opciones.estilo === 'neurona') {
+            this.graph.backgroundColor(FONDO_NEURONA);
+            this.scene.add(lucesDeFondo());
+        } else this.background = new Background(this.scene);
 
         // 'Hover' como en la web original: sólo se anima el nodo bajo el mouse (PERF-01).
         this.threeObjectManager = new ThreeObjectManager({ animationType: 'Hover' });
@@ -108,10 +118,12 @@ export class SinapsisEngine {
 
         this.graph
             .nodeThreeObject(node => {
-                const mesh = this.threeObjectManager.createObject(node);
+                // `neurona`: otra forma de mostrar el nodo, no un adorno sobre su shape (el que crece sigue siendo su estructura)
+                const vista = opciones.estilo === 'neurona' && node.type !== 'Crecimiento' ? { ...node, type: 'Neurona' } : node;
+                const mesh = this.threeObjectManager.createObject(vista);
                 // Escala visual del nodo: las fuerzas no la ven (no cambia el layout), sólo el tamaño en pantalla.
                 // Las raíces de la estructura que crece (Tropical y Bosque Gracias en la red de Ryzomatica) van más chicas.
-                const escala = (this.opciones.escalaNodos ?? 1) * (node.escalaCrecimiento ?? 1);
+                const escala = (this.opciones.escalaNodos ?? 1) * (node.escalaCrecimiento ?? 1) * (node.escala ?? 1);
                 if (mesh) mesh.scale.setScalar(escala);
                 // Nodos que entran por filtrado/aditivo: aparecen creciendo desde 0 (la creación
                 // ocurre en el digest diferido de la librería, por eso se engancha acá).
@@ -120,7 +132,7 @@ export class SinapsisEngine {
             })
             .linkThreeObject(link => {
                 link.type = 'SinLink';
-                const objetoLink = this.threeObjectManager.createObject(link);
+                const objetoLink = opciones.estilo === 'neurona' ? new TuboVinculo(link) : this.threeObjectManager.createObject(link);
                 if (!objetoLink) return null; // createObject ya logueó el error del constructor
                 link._threeObj = objetoLink;
                 objetoLink.mesh.visible = !link.oculto; // ver marcarVinculos
@@ -176,10 +188,49 @@ export class SinapsisEngine {
         this.animationManager.animate(); // uniforms de shaders + links
         if (this._crec) this._actualizarCrecimiento();
         this.background?.seguirCamara(this.camera);
+        if (this._previa) this._pintarPrevia();
         this._emitirFocoSiSeMovio();
         this._actualizarFps();
         this._raf = requestAnimationFrame(this._tick);
     };
+
+    // Vista previa del editor de forma: un solo nodo, dibujado en esta misma escena frente a la cámara, dentro de `elemento`; el resto
+    // se oculta mientras dura. `elemento.dataset.giro` (radianes) lo rota. `previsualizar(null)` vuelve a la red.
+    previsualizar(nodo, elemento) {
+        if (this._previa) {
+            this.scene.remove(this._previa.grupo);
+            this._previa.objetos.disposeAll();
+            if (!nodo) for (const o of this._previa.ocultos) o.visible = true;
+        }
+        if (!nodo) { this._previa = null; return; }
+        const objetos = new ThreeObjectManager({ animationType: 'All' });
+        const mesh = objetos.createObject(nodo);
+        if (!mesh) return;
+        mesh.scale.setScalar(nodo.escala ?? 1);
+        const grupo = new THREE.Group();
+        grupo.add(mesh);
+        this.scene.add(grupo);
+        this._previa = { grupo, objetos, elemento, ocultos: this._previa?.ocultos ?? new Set() };
+        this._pintarPrevia();
+    }
+
+    _pintarPrevia() {
+        const { grupo, objetos, elemento, ocultos } = this._previa;
+        for (const o of this.scene.children) if (o !== grupo && o.visible && !o.isLight) { o.visible = false; ocultos.add(o); }
+        const caja = elemento.getBoundingClientRect();
+        const lienzo = this.renderer.domElement.getBoundingClientRect();
+        const rayo = (y) => new THREE.Vector3(
+            ((caja.left + caja.width / 2 - lienzo.left) / lienzo.width) * 2 - 1,
+            1 - ((y - lienzo.top) / lienzo.height) * 2, 0.5,
+        ).unproject(this.camera).sub(this.camera.position).normalize();
+        const centro = rayo(caja.top + caja.height / 2);
+        // distancia a la que 70 unidades (la forma más alta, con aire) llenan el lado corto de la ventana
+        const porUnidad = Math.max(rayo(caja.top).distanceTo(rayo(caja.bottom)) * Math.min(1, caja.width / caja.height), 0.01);
+        grupo.position.copy(this.camera.position).addScaledVector(centro, 70 / porUnidad);
+        grupo.quaternion.copy(this.camera.quaternion);
+        grupo.rotateY(Number(elemento.dataset.giro ?? 0));
+        objetos.animate();
+    }
 
     // Grado (cantidad de vínculos) de cada nodo, cacheado por identidad del array de links: se
     // recalcula solo cuando graphData() trae links nuevos. d3 llama a la distancia una vez por
@@ -514,6 +565,7 @@ export class SinapsisEngine {
         cancelAnimationFrame(this._raf);
         window.removeEventListener('resize', this._onResize);
         this.animationManager.clearState();
+        this.previsualizar(null);
         this.threeObjectManager.disposeAll();
         this.background?.destruir();
         this.graph._destructor?.();

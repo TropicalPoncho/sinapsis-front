@@ -39,9 +39,28 @@ const SHAPES_POR_TIPO: Record<string, string[]> = {
 // mal escrito llegue a runtime, donde ThreeObjectManager tira "Invalid ThreeObject Class type"
 // y el nodo simplemente no se dibuja.
 export const SHAPES_VALIDAS = new Set([
-  'CrossedLines', 'Fire', 'Image', 'Lights', 'Lines', 'Marble', 'Noise', 'Particles',
-  'Perlin', 'Perlin Noise', 'SimpleText', 'Text', 'Twist', 'Wave Line',
+  'BlackHole', 'CrossedLines', 'Fire', 'Image', 'Lights', 'Lines', 'Marble', 'Noise', 'Particles',
+  'Perlin', 'Perlin Noise', 'Portal', 'SimpleText', 'Text', 'Twist', 'Wave Line',
 ])
+
+// Controles numéricos del editor de forma (viz_params, escalares): rango, valor por defecto y en qué formas tienen efecto (sin
+// `formas` = en todas). Los usan el editor, la acción que guarda y la vista previa, para que no diverjan.
+const ANIMADAS = ['BlackHole', 'CrossedLines', 'Fire', 'Lights', 'Marble', 'Perlin', 'Perlin Noise', 'Portal', 'Twist', 'Wave Line']
+export const CONTROLES: { clave: string; etiqueta: string; min: number; max: number; paso: number; defecto: number; formas?: string[] }[] = [
+  { clave: 'size', etiqueta: 'Tamaño', min: 0.5, max: 2, paso: 0.1, defecto: 1 },
+  { clave: 'speed', etiqueta: 'Velocidad', min: 0, max: 0.25, paso: 0.005, defecto: 0.05, formas: ANIMADAS },
+  { clave: 'lineCount', etiqueta: 'Cantidad de líneas', min: 10, max: 200, paso: 5, defecto: 70, formas: ['CrossedLines'] },
+  { clave: 'ringCount', etiqueta: 'Cantidad de anillos', min: 1, max: 8, paso: 1, defecto: 4, formas: ['BlackHole'] },
+  { clave: 'openingWidth', etiqueta: 'Ancho de la abertura', min: 6, max: 20, paso: 1, defecto: 11, formas: ['Portal'] },
+]
+export const controlesDe = (shape: string) => CONTROLES.filter((c) => !c.formas || c.formas.includes(shape))
+
+// Lo que el editor manda (texto) como escalares dentro de rango; lo vacío o ajeno a la forma no se toca.
+export function escalaresDe(shape: string, campos: Record<string, string>): Record<string, number> {
+  return Object.fromEntries(controlesDe(shape)
+    .filter((c) => campos[c.clave]?.trim() && Number.isFinite(Number(campos[c.clave])))
+    .map((c) => [c.clave, Math.min(c.max, Math.max(c.min, Number(campos[c.clave])))]))
+}
 
 // Velocidad base de la animación de cada forma (viz_params.speed), igual para todo nodo — sin
 // variación por id (era ±40%, sacada a pedido: "quiero que sea igual para todes por ahora").
