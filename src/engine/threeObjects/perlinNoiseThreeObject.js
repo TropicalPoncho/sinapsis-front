@@ -19,10 +19,16 @@ export class PerlinNoiseThreeObject extends ThreeObject {
         customMaterial.onBeforeCompile = (shader) => {
             shader.uniforms.iResolution = this.uniforms.iResolution;
             shader.uniforms.iTime = this.uniforms.iTime;
+            shader.uniforms.dotCount = { value: node.dotCount ?? 250 };
+            shader.uniforms.dotSize = { value: node.dotSize ?? 0.02 };
+            shader.uniforms.noiseScale = { value: node.noiseScale ?? 3 };
           
             shader.fragmentShader = `
                 uniform vec2 iResolution;
                 uniform float iTime;
+                uniform float dotCount;
+                uniform float dotSize;
+                uniform float noiseScale;
                 const float PI = 3.141527;
                 
             ` + shader.fragmentShader;
@@ -64,15 +70,16 @@ export class PerlinNoiseThreeObject extends ThreeObject {
                 if(length(circCenter - uv) < 0.5){
                     //col = vec3(1.0, 0.0, 0.0);
                     float circlePoints = 0.0;
-                    for(float i = 0.0; i < 250.0; ++i){
+                    for(float i = 0.0; i < 400.0; ++i){
+                        if(i >= dotCount) break;
                         vec2 randNum = hash2(vec2(i));
                         vec2 position = sin(randNum * iTime * 0.25);
-                        float n = 2.0 * PI * getPerlinValue(uv + cos(iTime * 0.5), 3.0 + sin(iTime), 5.0);
+                        float n = 2.0 * PI * getPerlinValue(uv + cos(iTime * 0.5), noiseScale + sin(iTime), 5.0);
                         for(float j = 0.0; j < 5.0; ++j){
                             position.x = mod(position.x + cos(n), 1.0) - 0.5;
                             position.y = mod(position.y + sin(n), 1.0) - 0.5;
                             float dist = length(uv - position);
-                            circlePoints += 1.0 - smoothstep(0.009, 0.020, dist);
+                            circlePoints += 1.0 - smoothstep(dotSize * 0.45, dotSize, dist);
                         }
                     }
                     col = max(vec3(circlePoints), col);//max(vec3(circlePoints), col);

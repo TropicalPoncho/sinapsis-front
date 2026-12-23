@@ -44,7 +44,7 @@ export class CrossedLinesThreeObject extends ThreeObject {
         const material = new THREE.LineBasicMaterial({
 			color: node.color ?? 0xffffff,
 			transparent: true,
-			opacity: node.opacity ?? 0.6,
+			opacity: node.lineOpacity ?? node.opacity ?? 0.6,
 			blending: THREE.AdditiveBlending,
 			depthTest: true
 		});

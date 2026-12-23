@@ -11,7 +11,7 @@ export const slugDe = (label: string): string =>
 // D-59: las rutas de primer nivel de la app; un nickname igual pisaría una de ellas.
 // ponytail: los reservados se validan solo acá, no con un CHECK; un import o un SQL a mano puede escribir uno.
 // Salida: un CHECK en una migración si alguna vez pasa. La base solo valida la forma.
-export const RESERVADOS = new Set(['panel', 'invitacion', 'api', 'entidad', 'obra', 'auth', 'admin'])
+export const RESERVADOS = new Set(['atelier', 'panel', 'recuperar', 'invitacion', 'api', 'entidad', 'obra', 'auth', 'admin'])
 // La misma regla que el CHECK `nodos_slug_forma` de la migración 005; slugs.test.ts los ata: si se separan, falla.
 export const FORMA_SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
 

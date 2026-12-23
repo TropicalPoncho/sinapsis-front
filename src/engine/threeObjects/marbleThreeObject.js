@@ -53,6 +53,8 @@ export class MarbleThreeObject extends ThreeObject  {
         super(node);
         // Antes fijo (#111111/#d719c7) para todos los nodos — ahora deriva del color curado.
         const { claro, oscuro } = parDeTonos(node.color);
+        for (const [campo, clave] of [['roughness', 'marbleRoughness'], ['iterations', 'marbleIterations'], ['depth', 'marbleDepth'],
+            ['smoothing', 'marbleSmoothing'], ['displacement', 'marbleDisplacement']]) this.params[campo] = node[clave] ?? this.params[campo];
         this.params.colorA = oscuro;
         this.params.colorB = claro;
         const widthSegments = Math.max(8, Math.min(32, this.segmentWidth || 16));

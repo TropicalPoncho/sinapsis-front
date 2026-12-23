@@ -191,6 +191,11 @@ None yet.
 |---|-------------|------|--------|-----------|
 | 261126-owv | Ryzomatica v2 ajustada antes de publicar: sin recta entre raíces, raíces con su forma, caminos dominantes, grosor al centro, mini de un soma | 2026-11-26 | 035c0a4 | [261126-owv-ryz3-ryzomatica-v2-ajustada-antes-de-pub](./quick/261126-owv-ryz3-ryzomatica-v2-ajustada-antes-de-pub/) |
 | 2 | fast: la red de una obra o un evento no muestra el área que la contiene (Obras, Laboratorios) | 2026-11-26 | db8e3de | — |
+| 3 | Hotfix de seguridad: nombre de nodo como texto en el tooltip y Next 16 | 2026-12-18 | 034c638 | — |
+| 4 | fast: observabilidad, grupo 1 (Sentry, Web Analytics, Speed Insights) | 2026-12-18 | 0ad9e39 | — |
+| 5 | fast: /privacidad y /terminos | 2026-12-18 | 564f0c6 | — |
+| 6 | fast: la invitación muere si quien la creó pierde el permiso | 2026-12-19 | 55db92e | — |
+| 7 | fast: tests en CI (GitHub Actions con Postgres descartable) | 2026-12-19 | — | — |
 | 261223-jya | Piloto sinapsis-marca: sitios externos conectados | 2026-12-23 | bf9096c | [261223-jya-piloto-sinapsis-marca-sitios-externos-co](./quick/261223-jya-piloto-sinapsis-marca-sitios-externos-co/) |
 
 ### Roadmap Evolution
@@ -208,3 +213,10 @@ Note: 02-02's executor agent hit the account's monthly spend limit right after f
 implementation but before committing/summarizing. The orchestrator verified the completed work
 against the plan's acceptance criteria directly (all passed) and committed/summarized it manually
 — no re-implementation happened. See 02-02-SUMMARY.md "Deviations" for detail.
+
+## Fase 4.2.1 (2026-12-18): código completo, falta la compuerta del dueño
+Hecha en línea (sin subagentes) en `feat/cuentas`. Login con Google o email y contraseña (D-68), `/atelier` (D-69), email por nodo en
+`invitaciones` con CSV y envío (D-70, migración 008, solo en la base local). Verificado local: 329 tests, build, alta por invitación,
+aceptar, importar, enviar y copiar. Sin probar: Google real y Resend real.
+Falta: prueba del dueño, dominio en Resend y `MAIL_FROM`, `db:migrate` en Neon ANTES del deploy, ADRs D-68..D-70 en Notion, sacar
+"PROPUESTA" del diagrama. La migración de imágenes (4.3) pasa a ser la 009.

@@ -60,6 +60,9 @@ UI-09, UI-10. (UI-07, tropicalponcho.art como perfil de la entidad, es la Fase 5
   que se define por performance. Imagen de referencia: el home de Instagram, "empezás a ver
   obras y entidades". El límite es una constante configurable (PERF-01: ~100 nodos a 30fps con
   CPU 4x es la cota medida; a 6x no llega).
+  *(enmendada 2026-12-04 por el quick 261204-t5k, ver D-24: el criterio vigente del home es **lo colectivo**: ENTIDAD productora, sello,
+  centro_cultural, colectivo, plataforma, banda y proyecto. Ese criterio (quick 261029-hdu) nunca se había registrado acá: era drift. Y, desde 261204-t5k,
+  **sin las áreas internas de una entidad**: se ven al entrar a su dueña. Hoy son 27 y caben enteras bajo el límite, así que ya no hay muestra al azar.)*
 - **D-07:** Más adelante, filtros o una forma simple de elegir "cómo navegar / cómo ver".
   Se empieza simple; el diseño de la home no debe impedirlo.
 - **D-08:** El dominio `tropicalponcho.art` accederá directo a la **entidad Tropical Poncho** y
@@ -70,6 +73,8 @@ UI-09, UI-10. (UI-07, tropicalponcho.art como perfil de la entidad, es la Fase 5
   *(enmendada 2026-10-08 por D-24/D-25, ver "Decisiones tras el UAT 2": la "red de primer nivel" queda
   realizada para toda entidad con áreas (raíz + sus áreas, unidas por vínculos virtuales derivados);
   `?prof=N` sigue siendo el parámetro de niveles y pide la Vista general.)*
+  *(enmendada 2026-12-04 por 261204-t5k, ver D-24: la "red de primer nivel" de una entidad con áreas son ahora **sus áreas, sin la raíz dibujada**
+  y unidas todas con todas; `?raiz=1` muestra la raíz.)*
 
 ### Menú
 - **D-09:** El menú de arriba muestra los **agrupadores de la entidad en foco** (en
@@ -250,14 +255,54 @@ de Overlay; no hay migraciones, datos nuevos ni gramática de URL nueva.
     `resolverVista` de la Fase 2); (d) persistirlo (contradice "virtuales" y deja un dato derivado como
     fuente de verdad). Fallback descartado: raíz + vecinos directos (quedaría la raíz casi sola) y raíz sola
     (vista vacía que dispararía "Todavía no hay nada acá").
-  - **Riesgo:** (1) con la base de hoy solo Obras tiene miembros (16), así que la entrada a Tropical es una
+  - **Riesgo:** (1) *(resuelto el 2026-12-04 por 261204-t5k: las áreas se unen todas con todas, sin depender de los miembros)* con la base de hoy solo Obras tiene miembros (16), así que la entrada a Tropical es una
     estrella de 5 áreas sin vínculos entre ellas (medido: 6 nodos, 5 vínculos, 0 virtuales) hasta que la
     curaduría cargue miembros en una segunda área; (2) hay dos formas de entrar a una entidad según el
     dato: una creadxr que suma un área pasa a la vista limpia; (3) lxs colaboradorxs de Tropical dejan de
     verse al entrar: se llega por un área, por créditos o con `?prof=2`. Reversible: nada queda en datos ni
     en links.
-  - **Estado:** decidida en 04-12 dentro del pedido del dueño; **confirmada en el UAT de cierre (2026-11-26, aprobación en bloque del dueño)**. D-24 queda enmendada por un pedido nuevo del mismo UAT: adentro de Tropical, las áreas conectadas entre sí y sin la raíz visible; y las áreas internas fuera de la red general (todo `.planning/todos/pending/2026-11-26-areas-internas-de-tropical.md`).
+  - **Estado:** decidida en 04-12 dentro del pedido del dueño; **confirmada en el UAT de cierre (2026-11-26, aprobación en bloque del dueño)**. D-24 queda enmendada por un pedido nuevo del mismo UAT: adentro de Tropical, las áreas conectadas entre sí y sin la raíz visible; y las áreas internas fuera de la red general (todo `.planning/todos/pending/2026-11-26-areas-internas-de-tropical.md`). **Lo resolvió el quick 261204-t5k (2026-12-04): ver la enmienda de D-24.**
     ADR en Notion pendiente (campo nuevo del contrato de la Vista y vínculos derivados en el traversal).
+    - *(**enmendada 2026-12-04 por el quick 261204-t5k: pedido del dueño en el UAT de cierre del 2026-11-26, confirmado el 2026-12-04**; `.planning/quick/261204-t5k-areas-internas-de-tropical-fuera-de-la-h/`.)*
+      - **Qué se decidió:**
+        1. **"Área" se define por estructura: una AGRUPACION destino de un COMPONE que sale de una ENTIDAD.** Un solo predicado,
+           `duenasDe(ady, id)` (`src/lib/vista/resolverVista.ts`), lo usan el home (`esDelHome`) y todas las Vistas, a través de un campo opcional
+           nuevo del contrato, `Vista.areasInternas`. `vistaDe` lo prende en toda Vista. Con el campo prendido, un área entra a una Vista solo si
+           la raíz es una de sus dueñas o el área misma (la raíz queda exenta; en la Vista global no entra ninguna). Se aplica en el filtro final de
+           visibles, como el de tipo: el área sale de `nodos` pero sigue sirviendo de puente. `?prof=2` en Tropical conserva la raíz y sus áreas.
+        2. **Al entrar a una entidad con áreas la Vista no dibuja la raíz** (`incluirRaiz: e.raiz ?? false`; `?raiz=1` la vuelve a mostrar). Es el
+           mismo mecanismo que usa entrar a un área. Nada de la UI la necesitaba en la escena: el título sale de `ady` (`redNodo` y `entidadId` en
+           `Overlay.tsx`), al entrar la cámara encuadra la red entera sin foco (`entrado` en `CanvasSinapsis.tsx`), `subgrafoDe` ya excluye la raíz
+           del foco y de lo sumado y el adaptador descarta los COMPONE hacia una raíz ausente. Overlay, Shell y CanvasSinapsis no se tocan.
+        3. **Las áreas quedan unidas todas con todas, sin condición** (`vinculosEntreAgrupaciones`; `entre:x|y`, `virtual: true`, `COLABORO_EN`, sin
+           `rol`; un vínculo real dibujado entre dos áreas, como un PRECEDE, sigue reemplazando al virtual). **Reemplaza la derivación por miembros**
+           de arriba, que se borra, y con ella el rol "Comparten…" o "Vinculadas por…" (ninguna capa lo mostraba).
+        4. **La red de una obra o un evento pasa de "ninguna AGRUPACION", por tipo (db8e3de), a la regla por estructura.** Hoy el resultado es el
+           mismo; una serie sin entidad dueña volvería a verse desde su obra.
+      - **Por qué:** las palabras del dueño: "Las áreas 'tecnologia' 'obras' son internas de tp, no tienen que verse en la red general. Y dentro de
+        tropical quiero ver todas conectadas entre sí. y sin que se vea el nodo raíz de tropical." Pidió una regla por dato, no por id ni nombre;
+        el contrato de la Vista es la configuración (Core Value). Respuestas del dueño a las preguntas abiertas: una serie, un podcast o un ciclo que
+        una entidad compone también es interno; `?prof=2` conserva la raíz y las áreas; no se bloquean las URLs viejas (`/entidad/obras?red=_`).
+      - **Alternativas descartadas:** (a) `subtipo === 'area'` (vocabulario abierto; el dueño pidió estructura); (b) sacar toda AGRUPACION por tipo,
+        como hacía la red de una obra (esconde también las series sueltas y deja a Tropical con `?prof=2` sin sus propias áreas); (c) filtrar
+        después, en `subgrafoDe` (el tope ya estaría contado con las áreas adentro y la regla no viajaría con el traversal al servidor, VIST-07);
+        (d) una regla fija en `resolverVista`, sin campo (rompe el contrato VIST-01 y no se puede apagar). Para la raíz: esconderla en el motor (el
+        motor no decide la Vista) y dibujarla invisible (un draw call y un blanco de raycast sin uso). Para los virtuales: un anillo, dejar la
+        derivación solo como rol, derivar y completar después.
+      - **Riesgo:** toda AGRUPACION que una ENTIDAD COMPONE pasa a ser interna, sea área, serie, podcast o ciclo: con el panel de la 4.2, quien
+        cargue un COMPONE de una persona a una serie la saca del home y de las redes ajenas (hoy la regla coincide con `subtipo 'area'`: las 5
+        AGRUPACION). "Interna" no es privada: el área sigue viajando en `/api/topologia` y se abre por URL directa (un link viejo de un área
+        enfocada fuera de su red todavía la suma a la escena como foco, D-22). Un nodo sumado (D-23) cuyo único vínculo es con la raíz queda suelto en
+        la red de Tropical (medido: 0 de los 18 de su ficha); con `?puentes=0`, que es de depuración, las 5 áreas quedan sueltas. Todas con todas son
+        N(N-1)/2 líneas: 10 con 5 áreas, 780 con el tope de 40 (PERF-01); salida: un anillo, o volver a derivar por miembros, si una entidad pasa de
+        unas 12 áreas. Un solo nivel: un área dentro de un área no hereda la dueña.
+      - **Mediciones** (CSV, 195 nodos y 347 vínculos, semilla `auditoria`, `herramientas/medir.mts`; la base local no estaba levantada y no se midió):
+        home 32 (27 ENTIDAD + 5 AGRUPACION) -> **27** (todas ENTIDAD, 36 vínculos dibujables); Tropical 6 -> **5** (sin raíz, 10 virtuales; con `?raiz=1`, 6
+        nodos y 15 dibujables); Tropical con `?prof=2` 40 -> 40 (35 ENTIDAD + 5 AGRUPACION); Rama Cerratto 17 -> 17; Rama con `?prof=2` 40 (38 ENTIDAD,
+        2 AGRUPACION) -> **40 ENTIDAD** (sin tope 153 -> 148); redes que muestran un área ajena 154 (todas con `?prof=2`) -> **0**; SOMA 18 y Alterego 7 sin
+        cambio; sin `?prof`, solo cambia la red de Tropical. La caída máxima con `?prof=2` es la de Laura Trotta (37 -> 32).
+      - **Estado:** decidida por el dueño; verificada con tests, `medir.mts` y capturas en navegador (desktop 1280 y mobile 390; ver el SUMMARY de
+        261204-t5k). ADR en Notion pendiente (campo nuevo del contrato de la Vista; la enmienda queda acá hasta publicarla).
 
 - **D-25 (registro de decisión): adentro de un área, el contexto es la entidad dueña; VOLVER sube un nivel
   (G-09, G-10, UI-06, UI-09, UI-10).**
@@ -293,7 +338,9 @@ de Overlay; no hay migraciones, datos nuevos ni gramática de URL nueva.
     envuelve (a 1280x800 queda en dos filas). La captura usa una fuente condensada, por eso allí entra en
     una fila; para una sola fila, achicar los ítems o dejar el activo en 18 px. Reversible: todo vive en
     Overlay, Shell y CSS.
-  - **Estado:** decidida en 04-12 dentro del pedido del dueño; **confirmada en el UAT de cierre (2026-11-26, aprobación en bloque del dueño)**. D-24 queda enmendada por un pedido nuevo del mismo UAT: adentro de Tropical, las áreas conectadas entre sí y sin la raíz visible; y las áreas internas fuera de la red general (todo `.planning/todos/pending/2026-11-26-areas-internas-de-tropical.md`).
+  - **Estado:** decidida en 04-12 dentro del pedido del dueño; **confirmada en el UAT de cierre (2026-11-26, aprobación en bloque del dueño)**. D-24 queda enmendada por un pedido nuevo del mismo UAT: adentro de Tropical, las áreas conectadas entre sí y sin la raíz visible; y las áreas internas fuera de la red general (todo `.planning/todos/pending/2026-11-26-areas-internas-de-tropical.md`). **Lo resolvió el quick 261204-t5k (2026-12-04): ver la enmienda de D-24.**
+  - *(2026-12-04, 261204-t5k: la red de la dueña ya no dibuja la raíz; el título, el menú, la previsualización y VOLVER no dependían de ella y no
+    cambian; verificado con capturas: Obras previsualizada en la red de Tropical queda activa, y entrar a Obras sigue mostrando sus miembros sin la dueña.)*
 
 ### Claude's Discretion
 - Menú de arriba en la home social (contexto general, sin entidad en foco).

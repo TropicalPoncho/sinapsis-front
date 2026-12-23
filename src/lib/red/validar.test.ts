@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { erroresNodo, erroresVinculo, vizParamsDe } from './validar.ts'
+import { escalaresDe, erroresNodo, erroresVinculo, vizParamsDe } from './validar.ts'
 
 const nodo = (o = {}) => ({ node_type: 'OBRA', subtipo: 'obra', label: 'Nudo', descripcion_breve: '', fecha: '', shape: '', color: '', ...o })
 const vinculo = (o = {}) => ({ tipo_vinculo: 'COMPONE', rol: '', origen: 'a', destino: 'b', desde: '', hasta: '', ...o })
@@ -35,4 +35,15 @@ test('vizParamsDe', () => {
   assert.equal(vizParamsDe('ENTIDAD', 'n1', { shape: 'Fire', thumb: 'obras/nudo.png' }).shape, 'Fire')
   assert.equal(vizParamsDe('ENTIDAD', 'n1', { color: '#123456' }).color, '#123456')
   assert.ok(Object.values(vizParamsDe('OBRA', 'n2')).every((v) => typeof v === 'string' || typeof v === 'number'))
+})
+
+test('label con HTML o demasiado largo', () => {
+  tiene(erroresNodo(nodo({ label: '<img src=x onerror=alert(1)>' })), 'label con HTML')
+  tiene(erroresNodo(nodo({ label: 'a'.repeat(121) })), 'label de más de 120')
+  assert.deepEqual(erroresNodo(nodo({ label: 'Amor <3' })), [])
+})
+
+test('escalaresDe: solo los controles de la forma, dentro de rango', () => {
+  assert.deepEqual(escalaresDe('Portal', { size: '9', openingWidth: '1', ringCount: '3', speed: '' }), { size: 2, openingWidth: 6 })
+  assert.deepEqual(escalaresDe('Image', { size: 'abc', speed: '0.1' }), {})
 })

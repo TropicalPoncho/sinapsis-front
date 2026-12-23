@@ -33,10 +33,11 @@ export class ImageThreeObject extends ThreeObject  {
             return [size * factor, size * factor];
         };
 
-        // node.img llega ya resuelto desde adaptador.js a partir de `thumb` (clave relativa
-        // bajo public/, p.ej. "obras/nudo.png"), no bajo una carpeta "images/".
+        // node.img llega ya resuelto desde adaptador.js a partir de `thumb`: public/ o el bucket (urlDeAsset).
         const imgTexture = new THREE.TextureLoader().load(node.img, () => {
             imgTexture.colorSpace = THREE.SRGBColorSpace;
+            imgTexture.image = reducir(imgTexture.image);
+            imgTexture.needsUpdate = true;
             const material = new THREE.SpriteMaterial({map: imgTexture, transparent: true, side: THREE.DoubleSide, alphaTest: 0.5 });
             const sprite = new THREE.Sprite(material);
 

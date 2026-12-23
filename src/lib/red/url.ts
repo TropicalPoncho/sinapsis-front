@@ -12,7 +12,17 @@ export interface EstadoRed {
   semilla: string | null
   raiz: boolean | null
   puentes: boolean | null
+  // Filtro por tipo, solo del home (`?tipos=obra,evento`); ausente = el criterio por defecto de `esDelHome`.
+  tipos?: NodeType[]
+  // Qué líneas se ven, solo del home (`?vinculos=produjo,integra`); ausente = todas. No cambia la Vista.
+  vinculos?: GrupoVinculo[]
 }
+
+export type GrupoVinculo = TipoVinculo | 'OTROS'
+export const VINCULOS_FILTRABLES: readonly GrupoVinculo[] = ['PRODUJO', 'CORREALIZO', 'COLABORO_EN', 'INTEGRA', 'INSPIRO', 'OTROS']
+const enUrl = (g: GrupoVinculo) => g.toLowerCase().replace('_en', '')
+
+export const TIPOS_FILTRABLES: readonly NodeType[] = ['ENTIDAD', 'OBRA', 'EVENTO', 'AGRUPACION']
 
 // Cota PERF-01: tope de nodos por Vista. Con 100 la entrada a Tropical ya iba lenta (cada nodo es
 // un draw call y los puentes suman vínculos); 40 sale de esa medición, reajustar con GPU real.
@@ -44,16 +54,14 @@ export const profDefecto = (tipo?: NodeType): number => (tipo === 'ENTIDAD' ? 2 
 // personas; a lxs colaboradorxs se llega entrando a un evento o una obra, por los créditos, o con `?prof`.
 // ENTIDAD sin áreas ni obras ni eventos, o con `?prof`: la Vista general, con quién hizo cosas. Los eventos y obras que conectan
 // a esa gente quedan afuera por tipo y el puente virtual une a la entidad con sus colaboradores.
-// ENTIDAD con áreas (D-24, G-08): entra como la raíz y sus áreas, unidas por vínculos virtuales derivados de sus miembros;
-// a lxs colaboradorxs se llega entrando a un área o con `?prof`.
+// ENTIDAD con áreas (D-24, G-08; enmendada 2026-12-04, 261204-t5k): entra con sus áreas, SIN dibujar la raíz (`?raiz=1` la muestra), unidas
+// todas con todas por vínculos virtuales; a lxs colaboradorxs se llega entrando a un área o con `?prof`. El título y la cámara no necesitan
+// la raíz en la escena: el título sale de `ady` (Overlay, `redNodo` y `entidadId`) y entrar encuadra la red entera sin foco (`entrado`).
 const VINCULOS_AL_ENTRAR: TipoVinculo[] = ['COMPONE', 'PRECEDE']
 const soloComponeAlEntrar = (tipo: NodeType | undefined) => tipo === 'AGRUPACION'
 const TIPOS_AL_ENTRAR_ENTIDAD: NodeType[] = ['ENTIDAD', 'AGRUPACION']
-// La red de una obra o un evento no muestra el área que la contiene (Obras en SOMA, Laboratorios en Ryzomatica): el área es
-// interna de la entidad, como el `raiz: false` de entrar a un área (pedido del dueño, UAT de cierre 2026-11-26).
-// ponytail: saca toda AGRUPACION, porque hoy todas son áreas de Tropical. Si aparece una serie o un ciclo que sí deba verse
-// desde su obra, la regla pasa a ser por estructura (AGRUPACION con COMPONE entrante desde una ENTIDAD) en `subgrafoDe`.
-const TIPOS_EN_RED_DE_OBRA: NodeType[] = ['ENTIDAD', 'OBRA', 'EVENTO']
+// Las áreas (AGRUPACION que una ENTIDAD COMPONE) son internas de su dueña y quedan afuera de toda otra red por `areasInternas` (261204-t5k): la
+// red de una obra o un evento no muestra el área que la contiene (Obras en SOMA), pero sí una serie sin entidad dueña.
 
 export function estadoDesdeUrl(pathname: string, search: string): EstadoRed {
   const [, seg, slug] = pathname.split('/')
@@ -73,7 +81,11 @@ export function estadoDesdeUrl(pathname: string, search: string): EstadoRed {
   const raiz = rz === '0' ? false : rz === '1' ? true : null
   const pt = q.get('puentes')
   const puentes = pt === '0' ? false : pt === '1' ? true : null
-  return { enfocado, red, prof, semilla, raiz, puentes }
+  const pedidos = red === null ? q.get('tipos')?.split(',') : undefined
+  const tipos = TIPOS_FILTRABLES.filter((t) => pedidos?.includes(t.toLowerCase()))
+  const lineas = red === null ? q.get('vinculos')?.split(',') : undefined
+  const vinculos = VINCULOS_FILTRABLES.filter((g) => lineas?.includes(enUrl(g)))
+  return { enfocado, red, prof, semilla, raiz, puentes, ...(tipos.length > 0 && { tipos }), ...(vinculos.length > 0 && { vinculos }) }
 }
 
 export function urlDe(path: string, e: EstadoRed): string {
@@ -83,12 +95,14 @@ export function urlDe(path: string, e: EstadoRed): string {
   if (e.semilla !== null) q.set('semilla', e.semilla)
   if (e.raiz !== null) q.set('raiz', e.raiz ? '1' : '0')
   if (e.puentes !== null) q.set('puentes', e.puentes ? '1' : '0')
-  const s = q.toString()
+  if (e.red === null && e.tipos?.length) q.set('tipos', e.tipos.join(',').toLowerCase())
+  if (e.red === null && e.vinculos?.length) q.set('vinculos', e.vinculos.map(enUrl).join(','))
+  const s = q.toString().replaceAll('%2C', ',')
   return s ? `${path}?${s}` : path
 }
 
 export const claveVista = (e: EstadoRed): string =>
-  `${e.red ?? '_'}|${e.prof ?? ''}|${e.semilla ?? ''}|${e.raiz ?? ''}|${e.puentes ?? ''}`
+  `${e.red ?? '_'}|${e.prof ?? ''}|${e.semilla ?? ''}|${e.raiz ?? ''}|${e.puentes ?? ''}|${e.tipos?.join(',') ?? ''}`
 
 // Identidad completa de un estado (Vista + foco): lo que la cola del puente y el Overlay comparan.
 export const claveEstado = (e: EstadoRed): string => claveVista(e) + '|' + (e.enfocado ?? '')
@@ -96,13 +110,14 @@ export const claveEstado = (e: EstadoRed): string => claveVista(e) + '|' + (e.en
 // Por defecto, entrar a una AGRUPACION no muestra el contenedor: estás "adentro", verlo flotando
 // junto a sus propios miembros no aporta. Una ENTIDAD sigue viéndose (D-11, el resto de vistaDe).
 // `raiz` en la URL pisa el default en cualquier sentido — la Vista queda del todo configurable.
+// Excepción en `vistaDe`: una ENTIDAD con áreas tampoco se ve a sí misma por defecto (D-24 enmendada).
 const incluirRaizDefecto = (tipoRed: NodeType | undefined) => tipoRed !== 'AGRUPACION'
 
 export const vistaDe = (e: EstadoRed, redId: string | null, tipoRed?: NodeType, conAreas = false, conObras = false): Vista => {
   const vista: Vista = {
     raiz: redId,
     profundidad: e.prof ?? profDefecto(tipoRed),
-    filtroNodeTypes: tipoRed === 'ENTIDAD' ? TIPOS_AL_ENTRAR_ENTIDAD : tipoRed === 'OBRA' || tipoRed === 'EVENTO' ? TIPOS_EN_RED_DE_OBRA : [],
+    filtroNodeTypes: tipoRed === 'ENTIDAD' ? TIPOS_AL_ENTRAR_ENTIDAD : [],
     filtroVinculos: soloComponeAlEntrar(tipoRed) ? VINCULOS_AL_ENTRAR : [],
     direccion: soloComponeAlEntrar(tipoRed) ? 'sale' : 'ambas',
     incluirRaiz: e.raiz ?? incluirRaizDefecto(tipoRed),
@@ -111,10 +126,14 @@ export const vistaDe = (e: EstadoRed, redId: string | null, tipoRed?: NodeType, 
     // Prendido por defecto (D-puentes): un nodo fuera de la Vista no debería dejar sueltos a los que
     // conectaba. `?puentes=0` lo apaga para comparar, pensando en el panel de opciones de muestra.
     vinculosVirtuales: e.puentes ?? true,
+    // Las áreas son internas de su dueña (D-24 enmendada, 261204-t5k): campo y no regla fija de `resolverVista` por el contrato (VIST-01) y
+    // porque D-24 ya descartó cambiar `resolverVista` en silencio para toda Vista. Reemplaza el filtro por tipo de la red de una obra (db8e3de).
+    areasInternas: true,
   }
   if (tipoRed !== 'ENTIDAD' || e.prof !== null) return vista // `?prof` explícito da la Vista general de arriba
-  // D-24 (G-08): una entidad con áreas entra como la raíz y sus áreas, unidas por lo que comparten sus miembros.
-  if (conAreas) return { ...vista, profundidad: 1, filtroNodeTypes: ['AGRUPACION'], filtroVinculos: VINCULOS_AL_ENTRAR, direccion: 'sale', vinculosEntreAgrupaciones: e.puentes ?? true }
+  // D-24 (G-08, enmendada 2026-12-04): una entidad con áreas entra con sus áreas, unidas todas con todas, y sin dibujar la raíz
+  // (`?raiz=1` la muestra). Los COMPONE hacia la raíz ausente los descarta el adaptador del motor.
+  if (conAreas) return { ...vista, profundidad: 1, filtroNodeTypes: ['AGRUPACION'], filtroVinculos: VINCULOS_AL_ENTRAR, direccion: 'sale', incluirRaiz: e.raiz ?? false, vinculosEntreAgrupaciones: e.puentes ?? true }
   // D-45: sin áreas y con obras o eventos, entra con lo que hizo. Con más de LIMITE_VISTA corta el peso de `resolverVista`, no la fecha.
   // ponytail: puentes apagados por defecto (`puentesDe` uniría eventos entre sí a través de quien los produjo y vuelve el bardo; `?puentes=1`
   // los prende); salida del tope: un orden por fecha o paginar por secciones.
@@ -138,7 +157,7 @@ export function subgrafoDe(
 ): { sub: Subgrafo; sumados: string[] } {
   const redId = estado.red ? idx.idPorSlug.get(estado.red) ?? null : null
   const base = redId === null
-    ? fraccionHome(ady, { semilla, limite: limiteHome })
+    ? fraccionHome(ady, { semilla, limite: limiteHome, tipos: estado.tipos })
     : resolverVista(ady, vistaDe(estado, redId, ady.nodos.get(redId)?.nodeType, agrupadoresDe(ady, redId).length > 0, obrasDe(ady, redId).length > 0))
   const enBase = new Set(base.nodos.map((n) => n.id))
   const focoId = estado.enfocado ? idx.idPorSlug.get(estado.enfocado) : undefined

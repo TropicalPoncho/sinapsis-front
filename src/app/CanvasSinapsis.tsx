@@ -2,6 +2,7 @@
 
 // Este es el único archivo que ve el framework de UI y el motor a la vez. Cualquier otro
 // import de `src/engine/` desde `src/app/` es un defecto (invariante de CLAUDE.md).
+import { seguirVistaPrevia } from '../lib/vistaPrevia';
 import { useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import type { Fase } from './Overlay';
@@ -75,6 +76,12 @@ export default function CanvasSinapsis({ ady, idx, estado, escena, llegadaRef, p
       const num = (k: string) => (params.has(k) ? Number(params.get(k)) : undefined);
       if (num('dist') !== undefined) ajustes.linkDistance = num('dist')!;
       if (num('grado') !== undefined) ajustes.linkDistanciaPorGrado = num('grado')!;
+      // Las dendritas necesitan aire: en `neurona` los nodos van más separados y la cámara más lejos (ponytail: valores a ojo).
+      const neurona = params.get('estilo') === 'neurona';
+      if (neurona) {
+        if (num('dist') === undefined) ajustes.linkDistance = 110;
+        ajustes.cameraDistance = 520;
+      }
 
       // Sin ningún await entre este chequeo y el constructor.
       if (!vivo || !ref.current) return;
@@ -88,17 +95,21 @@ export default function CanvasSinapsis({ ady, idx, estado, escena, llegadaRef, p
             ? { ...sin, left: r.right }
             : { ...sin, top: tituloRef.current?.getBoundingClientRect().bottom ?? 0, bottom: Math.max(0, window.innerHeight - r.top) };
         },
-        charge: num('charge'),
+        charge: num('charge') ?? (neurona ? -1000 : undefined),
         gravedad: num('gravedad'),
         escalaNodos: num('escala'),
         escalaRaices: num('escalaraiz'), // D-53: tamaño de las raíces de la estructura que crece (perilla, default en constants.js)
         forceEngine: params.get('engine') ?? undefined,
+        // Estilo de dibujo (`neurona`, `plano`; sin el parámetro, la red de siempre). ponytail: se lee una vez, al crear el motor.
+        estilo: params.get('estilo') ?? undefined,
         // D-52: la hora de la estructura que crece es la del servidor, no la del visitante; ?t= y ?dia= son perillas de desarrollo.
         ahora: ahoraServidor,
         perillasCrecimiento: perillasDe(window.location.search),
       });
       engineRef.current = engine;
       resolverMotor.current(engine);
+      // El editor de forma del atelier pide la vista previa por acá (el formulario no conoce al motor)
+      unsub.push(seguirVistaPrevia((p) => engine.previsualizar(p?.nodo ?? null, p?.elemento)));
       onEngineReadyRef.current?.(engine);
 
       unsub.push(engine.on('nodeClick', (n: { id: string }) => onClickRef.current(n.id)));
@@ -195,6 +206,12 @@ export default function CanvasSinapsis({ ady, idx, estado, escena, llegadaRef, p
       if (pendiente.current === null) { panelVisible.current = p.enfocadoId !== null; onFase('listo'); }
     });
   }, [ady, idx, estado, escena, llegadaRef, onFase, onMostrar]);
+
+  // El filtro de líneas no es una Vista nueva: va aparte de la coreografía de navegación.
+  const vinculos = estado.vinculos?.join(',') ?? ''
+  useEffect(() => {
+    void motorListo.current.then((e) => e.setVinculos(vinculos ? vinculos.split(',') : null));
+  }, [vinculos]);
 
   return <div ref={ref} aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: 0 }} />;
 }

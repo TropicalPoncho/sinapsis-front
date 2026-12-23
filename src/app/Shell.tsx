@@ -21,7 +21,7 @@ const HOME: EstadoRed = { enfocado: null, red: null, prof: null, semilla: null, 
 // Misma referencia siempre: dejar la red borra lo sumado sin invalidar el memo de la escena.
 const SIN_GUARDAR: string[] = []
 
-const esPrivada = (p: string) => /^\/(panel|invitacion)(\/|$)/.test(p)
+const esPrivada = (p: string) => /^\/(atelier|recuperar|invitacion|privacidad|terminos)(\/|$)/.test(p)
 
 const limiteDe = () => {
   const n = Number(new URLSearchParams(window.location.search).get('limite'))
@@ -50,7 +50,7 @@ export default function Shell() {
   // Respaldo del historial sin Navigation API (D-51): URLs por `idx` de history.state. Con la API no se usa.
   const urlsRef = useRef<(string | undefined)[]>([])
 
-  // Rutas privadas (/panel, /invitacion): no son Vistas. La red de atrás se queda en la última Vista no privada (HOME si
+  // Rutas privadas (/atelier, /invitacion): no son Vistas. La red de atrás se queda en la última Vista no privada (HOME si
   // se entró directo), guardada con el mismo ajuste durante el render que `sumados`.
   const privada = esPrivada(pathname)
   const pedido = useMemo(() => estadoDesdeUrl(pathname, search), [pathname, search])
@@ -101,7 +101,7 @@ export default function Shell() {
     return () => window.removeEventListener('popstate', onPop)
   }, [])
 
-  // Con /panel o /invitacion arriba, el Overlay sigue montado detrás (y su Esc global escuchando): la red no navega. Un pushState
+  // Con /atelier o /invitacion arriba, el Overlay sigue montado detrás (y su Esc global escuchando): la red no navega. Un pushState
   // acá cambiaría la URL dejando el panel pintado encima (RESEARCH Patrón 6). Guarda única para navegar, volver e irAPaso.
   const bloqueada = () => esPrivada(location.pathname)
 

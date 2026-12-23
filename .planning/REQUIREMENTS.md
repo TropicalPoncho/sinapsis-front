@@ -108,6 +108,16 @@ La data la carga el dueño por un pipeline de CSV versionado; no hay autenticaci
 - [ ] **DATA-14**: El import CSV es no destructivo: hace upsert por id sin TRUNCATE, nunca borra, no toca cuentas ni permisos, y no pisa ni revive filas editadas o borradas desde la web (las lista); se puede seguir importando a producción (Fase 4.2, D-58 enmendada 2026-11-30)
 - [ ] **UI-23**: `/panel` muestra las entidades que controla la persona, un contador de solicitudes pendientes, las invitaciones que generó y el formulario de entrada si no hay sesión; es un overlay sobre el canvas persistente, y el panel nunca desmonta el canvas (Fase 4.2, D-60)
 
+### Imágenes en las obras (Fase 4.3)
+
+- [ ] **OBRA-02**: *(Enmendado)* Quien puede editar una obra o un evento (dueñx, editorx o admin) sube desde el atelier imágenes JPG, PNG o WebP de hasta 5 MB cada una, hasta 12 por nodo. Sube un nodo cuyo esquema de ficha tiene un bloque de galería (hoy OBRA y EVENTO). El enlace de YouTube ya salió en la Fase 4.1 (Fase 4.3, D-63, D-64)
+- [ ] **OBRA-05**: La subida va directo del navegador al bucket con una URL firmada de 120 s, pedida después de `autorizar`; se validan tipo, tamaño y cupo antes de firmar, y tamaño real y contenido después; lo inválido se borra salvo que su clave ya esté guardada (Fase 4.3, D-63)
+- [ ] **OBRA-06**: La imagen principal es `nodos.thumb`; la primera subida la fija si no había; se puede elegir otra; borrar la principal promueve la siguiente o repone una forma que no es Image (Fase 4.3, D-64)
+- [ ] **OBRA-07**: Borrar una imagen la saca de la galería y del bucket, la base primero; lo que quede huérfano lo limpia un barrido manual (Fase 4.3, D-67)
+- [ ] **DATA-15**: Tabla privada `imagenes` con el cupo de 12 por nodo en SQL y claves `subidas/<uuid>.<ext>`; `/api/topologia` no la lee (Fase 4.3, D-64)
+- [ ] **UI-24**: La galería de la ficha es una tira con scroll, enfocable por teclado, con carga diferida y texto alternativo; el atelier sube, elige la principal y borra (Fase 4.3)
+- [ ] **UI-25**: Toda URL de imagen sale de `urlDeAsset`: `subidas/` va al bucket (`NEXT_PUBLIC_MEDIA_BASE`) y el resto a `public/` (Fase 4.3, D-65, D-66)
+
 ## v2 Requirements
 
 Diferidos a milestone 2. Reconocidos pero fuera del roadmap actual.
@@ -116,11 +126,13 @@ AUTH, OBRA-01/03 y VINC pasaron a v1 en la Fase 4.2.
 
 ### Carga de obras
 
-- **OBRA-02**: Lx creadxr sube imágenes y enlaza video de YouTube a una obra
+- OBRA-02 pasó a v1 en la Fase 4.3, enmendado (solo imágenes).
 - **OBRA-04**: Lx creadxr ve su galería con la mini-red arriba y la grilla de obras abajo
 
 ### Descubrimiento
 
+- BUSC-01 y BUSC-05 pasaron a v1 en la Fase 4.4.
+- **BUSC-05**: El visitante filtra toda la red por tipo de nodo desde el home
 - **BUSC-01**: El visitante busca por nombre de entidad o de obra
 - **BUSC-02**: El visitante filtra la red por disciplina artística
 - **BUSC-03**: El visitante filtra la red por región geográfica
@@ -223,6 +235,13 @@ AUTH, OBRA-01/03 y VINC pasaron a v1 en la Fase 4.2.
 | DATA-13 | Phase 4.2 | Pending |
 | DATA-14 | Phase 4.2 | Pending |
 | UI-23 | Phase 4.2 | Pending |
+| OBRA-02 | Phase 4.3 | Pending |
+| OBRA-05 | Phase 4.3 | Pending |
+| OBRA-06 | Phase 4.3 | Pending |
+| OBRA-07 | Phase 4.3 | Pending |
+| DATA-15 | Phase 4.3 | Pending |
+| UI-24 | Phase 4.3 | Pending |
+| UI-25 | Phase 4.3 | Pending |
 | UI-07 | Phase 5 | Pending |
 
 **Coverage:**
@@ -232,4 +251,4 @@ AUTH, OBRA-01/03 y VINC pasaron a v1 en la Fase 4.2.
 
 ---
 *Requirements defined: 2026-08-06*
-*Last updated: 2026-11-27 al planear la Fase 4.2 (21 requisitos de cuentas y carga desde la web en v1; AUTH, OBRA-01/03 y VINC salen de v2; DATA-10 enmendado por la FK de 004). Antes: 2026-10-24 al planear 04.1-10 (DATA-11 y UI-22 nuevos; UI-20 enmendado por la vigencia de INTEGRA). Antes: 2026-10-20 al planear 04.1-08 y 04.1-09 (UI-20 y UI-21 nuevos; UI-12 y UI-15 reabiertos; UI-14 enmendado por el portfolio)*
+*Last updated: 2026-12-19 al ejecutar 04.3-01 (imágenes en las obras). Antes: 2026-11-27 al planear la Fase 4.2 (21 requisitos de cuentas y carga desde la web en v1; AUTH, OBRA-01/03 y VINC salen de v2; DATA-10 enmendado por la FK de 004). Antes: 2026-10-24 al planear 04.1-10 (DATA-11 y UI-22 nuevos; UI-20 enmendado por la vigencia de INTEGRA). Antes: 2026-10-20 al planear 04.1-08 y 04.1-09 (UI-20 y UI-21 nuevos; UI-12 y UI-15 reabiertos; UI-14 enmendado por el portfolio)*

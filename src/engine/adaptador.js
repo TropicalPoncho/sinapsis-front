@@ -5,6 +5,7 @@
 //
 // ponytail: el mapeo es una función de 20 líneas y no una capa de adaptadores por tipo;
 // si un `ThreeObject` nuevo necesitara un campo propio, entra acá una línea más.
+import { urlDeAsset } from '../lib/media/imagenes.ts';
 import { ThreeObjectManager } from './threeObjects/ThreeObjectManager.js';
 
 function tieneShape(tiposValidos, shape) {
@@ -37,6 +38,27 @@ export function contextoCrecimiento(subgrafo, raizId, ajustes = {}) {
     };
 }
 
+// Entre dos neuronas se dibuja una sola línea: dos curvas juntas no se leen. Gana el vínculo real sobre el virtual y después este
+// orden. No saca nada de los datos (la física y la ficha conservan todos): marca `oculto`.
+const PRIORIDAD = ['PRODUJO', 'CORREALIZO', 'COLABORO_EN', 'INTEGRA', 'INSPIRO', 'COMPONE', 'SUCEDE_EN', 'REGISTRO', 'PRECEDE'];
+// Los que el filtro del home nombra uno por uno; el resto es 'OTROS'.
+const CON_NOMBRE = PRIORIDAD.slice(0, 5);
+const peso = (l) => (l.virtual ? PRIORIDAD.length : 0) + PRIORIDAD.indexOf(l.tipoVinculo);
+/** `tipos`: los grupos a mostrar (`?vinculos=`); null o vacío = todos. El filtro va antes de elegir la línea del par. */
+export function marcarVinculos(links, tipos = null) {
+    const porPar = new Map();
+    for (const l of links) {
+        l.oculto = true;
+        if (tipos?.length && !tipos.includes(CON_NOMBRE.includes(l.tipoVinculo) ? l.tipoVinculo : 'OTROS')) continue;
+        // 3d-force-graph cambia el id de source/target por el objeto nodo una vez que el link está en escena
+        const par = [l.source?.id ?? l.source, l.target?.id ?? l.target].sort().join('|');
+        const previo = porPar.get(par);
+        if (!previo || peso(l) < peso(previo)) porPar.set(par, l);
+    }
+    for (const l of porPar.values()) l.oculto = false;
+    return links;
+}
+
 export function adaptarSubgrafo(subgrafo, tiposValidos = ThreeObjectManager.getTypes(), crec = null) {
     const nodes = subgrafo.nodos.map((nodo) => {
         const shape = nodo.vizParams?.shape;
@@ -66,7 +88,13 @@ export function adaptarSubgrafo(subgrafo, tiposValidos = ThreeObjectManager.getT
         if (nodo.vizParams?.speed !== undefined) node.speed = nodo.vizParams.speed;
         if (nodo.vizParams?.noise !== undefined) node.noise = nodo.vizParams.noise;
         if (nodo.vizParams?.seed !== undefined) node.seed = nodo.vizParams.seed;
-        if (nodo.thumb) node.img = `/${nodo.thumb}`;
+        if (nodo.thumb) node.img = urlDeAsset(nodo.thumb);
+        // `size` es un multiplicador: entra como `escala` porque `size` es la medida base interna de cada forma
+        if (nodo.vizParams?.size !== undefined) node.escala = nodo.vizParams.size;
+        // Los controles propios de cada forma (ver FORMAS en lib/red/formas.ts) viajan tal cual; cada forma lee el suyo.
+        for (const [clave, valor] of Object.entries(nodo.vizParams ?? {})) {
+            if (typeof valor === 'number' && clave !== 'size' && !(clave in node)) node[clave] = valor;
+        }
 
         return node;
     });

@@ -4,7 +4,7 @@
 
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { esquemaDe, validarDetalle } from '../../../../lib/red/detalle'
+import { conImagenes, esquemaDe, esquemaDeFicha, validarDetalle } from '../../../../lib/red/detalle'
 import type { BloqueDef } from '../../../../lib/red/detalle'
 import bloques from '../../../../lib/red/bloques.json'
 import { ID, pool } from '../../../../lib/db'
@@ -12,7 +12,8 @@ import { ID, pool } from '../../../../lib/db'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-const leer = async (ruta: string) => JSON.parse(await readFile(join(process.cwd(), ruta), 'utf8'))
+// Ruta acotada a fixtures: con una ruta libre, el build de Next 16 mete todo el proyecto en el servidor.
+const leer = async (archivo: string) => JSON.parse(await readFile(join(process.cwd(), 'src/lib/red/fixtures', archivo), 'utf8'))
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -20,13 +21,16 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const config = bloques as Record<string, BloqueDef[]>
   try {
     if (process.env.TOPOLOGIA_FIXTURE === '1') {
-      const detalles = await leer('src/lib/red/fixtures/detalles.json')
-      const nodo = ((await leer('src/lib/red/fixtures/topologia.json')).nodos as { id: string; nodeType: string; subtipo: string }[]).find((n) => n.id === id)
+      const detalles = await leer('detalles.json')
+      const nodo = ((await leer('topologia.json')).nodos as { id: string; nodeType: string; subtipo: string }[]).find((n) => n.id === id)
       return Response.json(validarDetalle(detalles[id], nodo ? esquemaDe(config, nodo.nodeType, nodo.subtipo) : []))
     }
     const { rows } = await pool.query('SELECT node_type, subtipo, metadata FROM nodos WHERE id = $1 AND borrado_en IS NULL', [id])
     if (!rows.length) return Response.json({ error: 'Nodo no encontrado' }, { status: 404 })
-    return Response.json(validarDetalle(rows[0].metadata, esquemaDe(config, rows[0].node_type, rows[0].subtipo)))
+    const porDefecto = esquemaDe(config, rows[0].node_type, rows[0].subtipo)
+    const imagenes = await pool.query('SELECT clave, alt FROM imagenes WHERE nodo_id = $1 ORDER BY creada_en, id', [id])
+    const ficha = rows[0].metadata?.ficha ?? {}
+    return Response.json(conImagenes(validarDetalle(rows[0].metadata, porDefecto), esquemaDeFicha(ficha, porDefecto), imagenes.rows))
   } catch (error) {
     console.error('GET /api/nodo/[id]', error)
     return Response.json({ error: 'No se pudo leer el nodo' }, { status: 503 })

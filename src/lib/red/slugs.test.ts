@@ -39,7 +39,7 @@ test('rutaDe', () => {
 
 test('slugValido (D-59)', () => {
   assert.equal(slugValido('tropical-poncho'), null)
-  for (const r of ['panel', 'invitacion', 'api', 'entidad', 'obra', 'auth', 'admin']) assert.equal(slugValido(r), 'Ese nickname está reservado')
+  for (const r of ['atelier', 'panel', 'recuperar', 'invitacion', 'api', 'entidad', 'obra', 'auth', 'admin']) assert.equal(slugValido(r), 'Ese nickname está reservado')
   for (const f of ['Tropical', 'a--b', '-a', 'a-', 'ñandu', '']) assert.match(slugValido(f) ?? '', /minúsculas, números y guiones/)
   assert.match(slugValido('a'.repeat(81)) ?? '', /hasta 80/)
   assert.equal(slugValido('a'.repeat(80)), null)

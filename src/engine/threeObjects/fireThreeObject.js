@@ -25,7 +25,7 @@ export class FireThreeObject extends ThreeObject  {
 
         this.localUniforms = {
             tExplosion: { type: "t", value: texturaExplosion() },
-            weight: { type: "f", value: 10 }
+            weight: { type: "f", value: node.fireHeight ?? 10 }
         };
 
         // Antes 0.009 hardcodeado acá pisaba node.speed (viz_params.speed) puesto por super(node).

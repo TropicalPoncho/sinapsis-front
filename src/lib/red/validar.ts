@@ -1,6 +1,8 @@
 // Reglas por fila de nodos y vínculos (D-58): las usan el import (scripts/migracion/importar.ts) y las Server Actions del panel,
 // para que la misma regla dé el mismo texto en los dos bordes. Puro: sin fs ni efectos; importar.ts lo carga con strip-types.
 // Los mensajes van sin prefijo de archivo ni de línea: el import se lo pone, las acciones los muestran tal cual.
+import { HTML } from './detalle.ts'
+import { CONTROLES, controlesDe, FORMAS } from './formas.ts'
 import { vigenciaOk } from './fechas.ts'
 
 export const NODE_TYPES = new Set(['ENTIDAD', 'OBRA', 'EVENTO', 'AGRUPACION'])
@@ -26,7 +28,7 @@ export const PALETA = ['#8AE2C8', '#578CCB', '#9900FF', '#FF0074', '#FFBC00', '#
 const SHAPES_POR_TIPO: Record<string, string[]> = {
   ENTIDAD: ['Marble', 'Perlin', 'CrossedLines', 'Lights', 'Twist'],
   OBRA: ['Perlin', 'Marble', 'CrossedLines'],
-  EVENTO: ['Wave Line', 'Twist', 'Lights', 'Fire'],
+  EVENTO: ['Twist', 'Lights', 'Fire'],
   AGRUPACION: ['Twist', 'CrossedLines', 'Perlin Noise', 'Lights'],
 }
 
@@ -37,10 +39,16 @@ const SHAPES_POR_TIPO: Record<string, string[]> = {
 // Los tipos que el motor tiene registrados con `static type`. Validar acá evita que un nombre
 // mal escrito llegue a runtime, donde ThreeObjectManager tira "Invalid ThreeObject Class type"
 // y el nodo simplemente no se dibuja.
-export const SHAPES_VALIDAS = new Set([
-  'CrossedLines', 'Fire', 'Image', 'Lights', 'Lines', 'Marble', 'Noise', 'Particles',
-  'Perlin', 'Perlin Noise', 'SimpleText', 'Text', 'Twist', 'Wave Line',
-])
+export const SHAPES_VALIDAS = new Set(Object.keys(FORMAS))
+
+export { CONTROLES, controlesDe }
+
+// Lo que el editor manda (texto) como escalares dentro de rango; lo vacío o ajeno a la forma no se toca.
+export function escalaresDe(shape: string, campos: Record<string, string>): Record<string, number> {
+  return Object.fromEntries(controlesDe(shape)
+    .filter((c) => campos[c.clave]?.trim() && Number.isFinite(Number(campos[c.clave])))
+    .map((c) => [c.clave, Math.min(c.max, Math.max(c.min, Number(campos[c.clave])))]))
+}
 
 // Velocidad base de la animación de cada forma (viz_params.speed), igual para todo nodo — sin
 // variación por id (era ±40%, sacada a pedido: "quiero que sea igual para todes por ahora").
@@ -112,6 +120,8 @@ export function erroresNodo(fila: FilaNodo): string[] {
   const color = fila.color?.trim() ?? ''
   if (color !== '' && !/^#[0-9a-fA-F]{6}$/.test(color)) errores.push(`color "${color}" no es #RRGGBB`)
   if (fila.label.trim() === '') errores.push('label vacío')
+  if (fila.label.length > 120) errores.push('label de más de 120 caracteres')
+  if (HTML.test(fila.label)) errores.push('label con HTML')
   if (fila.descripcion_breve && fila.descripcion_breve.length > 200) errores.push('descripcion_breve de más de 200 caracteres')
   const fecha = fila.fecha ?? ''
   if (fecha.trim() !== '' && isNaN(Date.parse(fecha))) errores.push(`fecha no parseable "${fecha}"`)

@@ -44,29 +44,30 @@ const secciones = (slug: string) => seccionesDe(ady, id(slug), vocab)
 // D-49: la vigencia se mide con una fecha fija, nunca con el reloj.
 const HOY = '2026-10-24'
 
-// Contexto -> [escena antes de D-45, escena ahora, tipos ahora, vínculos PRECEDE dibujados]. Entrar a una red es `red = enfocado = slug` (Overlay: Entrar / irA(.., true)).
+// Contexto -> [escena antes de D-45, escena ahora, tipos ahora, vínculos PRECEDE dibujados]. 261204-t5k: la columna "antes de D-45" pierde 1 en las
+// entidades cuya Vista general alcanzaba Obras (área de Tropical, interna desde 261204-t5k) y 5 en Laura Trotta (alcanzaba las 5 áreas): la misma Vista, sin áreas. Entrar a una red es `red = enfocado = slug` (Overlay: Entrar / irA(.., true)).
 const entrar: [string, number, number, Record<string, number>, number][] = [
-  ['tropical-poncho', 6, 6, { ENTIDAD: 1, AGRUPACION: 5 }, 0],
+  ['tropical-poncho', 5, 5, { AGRUPACION: 5 }, 0], // 261204-t5k: antes 6 ({ ENTIDAD: 1, AGRUPACION: 5 }); la raíz ya no se dibuja. La columna "antes de D-45" es la misma Vista de D-24
   ['obras', 17, 17, { EVENTO: 17 }, 18],
   ['soma', 18, 18, { EVENTO: 3, ENTIDAD: 14, OBRA: 1 }, 2],
   ['tempistica-i', 40, 40, { EVENTO: 3, ENTIDAD: 37 }, 2],
   ['alterego', 7, 7, { EVENTO: 2, ENTIDAD: 5 }, 1],
   ['entropia-mapping', 3, 3, { OBRA: 1, ENTIDAD: 1, EVENTO: 1 }, 0],
-  ['keuken-aonikenk', 16, 5, { ENTIDAD: 1, EVENTO: 4 }, 1],
-  ['espacio-ave-fenix', 30, 5, { ENTIDAD: 1, EVENTO: 4 }, 1],
+  ['keuken-aonikenk', 15, 5, { ENTIDAD: 1, EVENTO: 4 }, 1],
+  ['espacio-ave-fenix', 29, 5, { ENTIDAD: 1, EVENTO: 4 }, 1],
   ['rama-cerratto', 40, 17, { ENTIDAD: 1, EVENTO: 15, OBRA: 1 }, 14],
-  ['rayo', 40, 3, { ENTIDAD: 1, EVENTO: 2 }, 1],
-  ['club-weyba', 9, 3, { ENTIDAD: 1, EVENTO: 2 }, 1],
-  ['in-session', 16, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
-  ['kirtan-rock', 15, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
-  ['cultura-del-sur', 23, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
+  ['rayo', 39, 3, { ENTIDAD: 1, EVENTO: 2 }, 1],
+  ['club-weyba', 8, 3, { ENTIDAD: 1, EVENTO: 2 }, 1],
+  ['in-session', 15, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
+  ['kirtan-rock', 14, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
+  ['cultura-del-sur', 22, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
   ['federico-urdinez', 6, 6, { ENTIDAD: 6 }, 0],
-  ['luca-zisa', 16, 4, { ENTIDAD: 1, EVENTO: 3 }, 1],
-  ['juan-balladobres', 19, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
-  ['laura-trotta', 37, 3, { ENTIDAD: 1, EVENTO: 2 }, 0],
-  ['melodrumma', 14, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
-  ['julieta-agriano', 16, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
-  ['aggromance', 23, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
+  ['luca-zisa', 15, 4, { ENTIDAD: 1, EVENTO: 3 }, 1],
+  ['juan-balladobres', 18, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
+  ['laura-trotta', 32, 3, { ENTIDAD: 1, EVENTO: 2 }, 0],
+  ['melodrumma', 13, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
+  ['julieta-agriano', 15, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
+  ['aggromance', 22, 2, { ENTIDAD: 1, EVENTO: 1 }, 0],
   ['rochi', 1, 1, { ENTIDAD: 1 }, 0], // sin vínculos: la escena es ella sola
 ]
 for (const [slug, antes, ahora, tipos, precede] of entrar) {
@@ -75,17 +76,47 @@ for (const [slug, antes, ahora, tipos, precede] of entrar) {
     assert.equal(baseDe(slug, false).nodos.length, antes)
     assert.equal(r.sub.nodos.length, ahora); assert.deepEqual(tiposDe(r.sub), tipos); assert.deepEqual(r.sumados, [])
     assert.equal(r.sub.vinculos.filter((v) => v.tipoVinculo === 'PRECEDE').length, precede)
-    // Lo que alcanzaría sin tope: solo Tempistica I se pasa (por 1). Sin el área que contiene la obra (UAT de cierre 2026-11-26), una menos.
+    // Lo que alcanzaría sin tope: solo Tempistica I se pasa (por 1). Sin el área que contiene la obra (UAT de cierre 2026-11-26; 261204-t5k: queda afuera por `areasInternas`), una menos.
     assert.equal(baseDe(slug, obrasDe(ady, id(slug)).length > 0, 1e9).nodos.length, slug === 'tempistica-i' ? 41 : ahora)
   })
 }
 
-test('neuronas: la home son las entidades colectivas y las áreas (quick 261029-hdu), sin personas ni dúos ni integrantes', () => {
+test('neuronas: la home son las entidades colectivas, sin las áreas internas (261204-t5k), sin personas ni dúos ni integrantes', () => {
   const r = escena(E(null, null))
-  assert.deepEqual(tiposDe(r.sub), { ENTIDAD: 27, AGRUPACION: 5 })
+  // 261204-t5k: antes { ENTIDAD: 27, AGRUPACION: 5 }; las 5 áreas de Tropical se ven al entrar a ella.
+  assert.deepEqual(tiposDe(r.sub), { ENTIDAD: 27 })
   assert.deepEqual(new Set(r.sub.nodos.filter((n) => n.nodeType === 'ENTIDAD').map((n) => n.subtipo)), new Set(['productora', 'centro_cultural', 'sello', 'colectivo', 'plataforma', 'banda', 'proyecto']))
   assert.ok(r.sub.nodos.length < LIMITE_HOME) // cabe entera: no hay muestra al azar, la semilla no cambia nada
   assert.deepEqual(escena(E(null, null)).sub.nodos.map((n) => n.id), r.sub.nodos.map((n) => n.id))
+})
+
+// Dibujable = los dos extremos están en la escena: lo que deja pasar el adaptador.
+const dibujables = (sub: { nodos: NodoGrafo[]; vinculos: { origen: string; destino: string; virtual?: boolean }[] }) => {
+  const ids = new Set(sub.nodos.map((n) => n.id))
+  return sub.vinculos.filter((v) => ids.has(v.origen) && ids.has(v.destino))
+}
+
+test('D-24 enmendada (261204-t5k): Tropical son sus 5 áreas, sin la raíz y todas con todas', () => {
+  const tp = id('tropical-poncho')
+  const areas = agrupadoresDe(ady, tp).map((a) => a.id)
+  assert.equal(areas.length, 5)
+  const { sub } = escena(E('tropical-poncho', 'tropical-poncho'))
+  assert.deepEqual(sub.nodos.map((n) => n.id).sort(), [...areas].sort()); assert.ok(!sub.nodos.some((n) => n.id === tp))
+  // 10 = C(5,2): cada par de áreas unido por un virtual `entre:`, y ninguno real (las áreas no se vinculan entre sí en los CSV).
+  const dib = dibujables(sub)
+  assert.equal(dib.length, 10); assert.ok(dib.every((v) => v.virtual))
+  const pares = new Set(areas.flatMap((a, i) => areas.slice(i + 1).map((b) => [a, b].sort().join('|'))))
+  assert.deepEqual(new Set(dib.map((v) => [v.origen, v.destino].sort().join('|'))), pares)
+  // `?raiz=1` la vuelve a mostrar con sus 5 COMPONE reales: 5 + 10.
+  const conRaiz = subgrafoDe(ady, idx, { ...E('tropical-poncho', 'tropical-poncho'), raiz: true }, [], { semilla: 'auditoria', limiteHome: LIMITE_HOME }).sub
+  assert.ok(conRaiz.nodos.some((n) => n.id === tp)); assert.equal(dibujables(conRaiz).length, 15)
+  const p2 = escena(E('tropical-poncho', 'tropical-poncho', 2)).sub
+  assert.equal(p2.nodos.length, 40); assert.deepEqual(tiposDe(p2), { ENTIDAD: 35, AGRUPACION: 5 })
+  // D-23: lo que la ficha de Tropical sumaría a su red queda unido a algo, aunque la raíz ya no esté en la escena.
+  for (const s of secciones('tropical-poncho')) for (const q of s.nodos) {
+    const r = escena(E('tropical-poncho', idx.slugPorId.get(q.id)!))
+    if (r.sumados.includes(q.id)) assert.ok(dibujables(r.sub).some((v) => v.origen === q.id || v.destino === q.id), `${ady.nodos.get(q.id)!.label} queda suelto`)
+  }
 })
 
 test('D-45: una entidad sin áreas ve su raíz y sus eventos y obras, sin otras personas y con los PRECEDE', () => {
@@ -121,9 +152,34 @@ test('D-45: las entidades sin obras ni eventos entran a la Vista general; con ?p
   const e = E('federico-urdinez', 'federico-urdinez')
   assert.deepEqual(escena(e).sub.nodos.map((n) => n.id), baseDe('federico-urdinez', false).nodos.map((n) => n.id))
   assert.equal(escena(E('rama-cerratto', 'rama-cerratto', 2)).sub.nodos.length, 40)
-  assert.deepEqual(tiposDe(escena(E('rama-cerratto', 'rama-cerratto', 2)).sub), { ENTIDAD: 38, AGRUPACION: 2 }) // 261124-ryz: Laboratorios (antes sin vínculos, ahora COMPONE Ryzomatica) entra por la red de Tropical y, con el tope de 40, deja afuera a Sello Rojo
-  // Sin tope serían 153: lo que queda afuera de la Vista general de Rama.
-  assert.equal(baseDe('rama-cerratto', false, 1e9).nodos.length, 153)
+  // 261204-t5k: antes { ENTIDAD: 38, AGRUPACION: 2 } (Obras y Laboratorios, áreas de Tropical, entraban por la red de Tropical); ahora son
+  // internas de su dueña, no entran a la red de Rama y, con el tope de 40, entran dos entidades más.
+  assert.deepEqual(tiposDe(escena(E('rama-cerratto', 'rama-cerratto', 2)).sub), { ENTIDAD: 40 })
+  // Sin tope serían 148 (antes 153): lo que queda afuera de la Vista general de Rama, sin las 5 áreas.
+  assert.equal(baseDe('rama-cerratto', false, 1e9).nodos.length, 148)
+})
+
+// 261204-t5k: censo de fugas. El oráculo se arma acá desde los vínculos, sin `duenasDe`: área = AGRUPACION con un COMPONE entrante desde una
+// ENTIDAD. En ninguna red (todo nodo, sin `?prof` y con `?prof=2`) entra un área ajena: solo la de su dueña o la del área misma.
+test('D-24 enmendada (261204-t5k): ninguna red muestra un área ajena, ni con ?prof=2', () => {
+  const duenas = new Map<string, Set<string>>()
+  for (const v of vinculos) {
+    if (v.tipoVinculo !== 'COMPONE' || ady.nodos.get(v.origen)?.nodeType !== 'ENTIDAD' || ady.nodos.get(v.destino)?.nodeType !== 'AGRUPACION') continue
+    duenas.set(v.destino, (duenas.get(v.destino) ?? new Set()).add(v.origen))
+  }
+  assert.equal(duenas.size, 5)
+  const redesConFuga: string[] = []
+  for (const n of nodos) {
+    const slug = idx.slugPorId.get(n.id)!
+    for (const prof of [null, 2]) {
+      const { sub } = escena(E(slug, slug, prof))
+      if (sub.nodos.some((x) => duenas.has(x.id) && x.id !== n.id && !duenas.get(x.id)!.has(n.id))) redesConFuga.push(`${slug}?prof=${prof}`)
+    }
+  }
+  assert.deepEqual(redesConFuga, []) // antes: 154 redes, todas con ?prof=2
+  // La dueña con ?prof=2 conserva sus 5 áreas (y la raíz).
+  const tp = escena(E('tropical-poncho', 'tropical-poncho', 2)).sub
+  assert.ok(agrupadoresDe(ady, id('tropical-poncho')).every((a) => tp.nodos.some((x) => x.id === a.id)) && tp.nodos.some((x) => x.id === id('tropical-poncho')))
 })
 
 test('D-45: ninguna entidad sin áreas con obras o eventos pasa del tope ni queda con la escena vacía', () => {
