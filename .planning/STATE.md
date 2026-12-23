@@ -5,10 +5,10 @@ current_phase: "04.2"
 current_phase_name: Cuentas y carga desde la web
 status: executing
 stopped_at: Completed 04.1-07-PLAN.md (cierre de las fases 4 y 4.1)
-last_updated: "2026-12-18T17:52:17.445Z"
+last_updated: "2026-12-23T17:24:48.272Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 04.2 execution started
-state_head: 034c638698c55663111ff632dba3d2ae3630fb39
+state_head: bf9096cd556291296b6197165142935dfba20c70
 progress:
   total_phases: 7
   completed_phases: 5
@@ -196,6 +196,7 @@ None yet.
 | 5 | fast: /privacidad y /terminos | 2026-12-18 | 564f0c6 | — |
 | 6 | fast: la invitación muere si quien la creó pierde el permiso | 2026-12-19 | 55db92e | — |
 | 7 | fast: tests en CI (GitHub Actions con Postgres descartable) | 2026-12-19 | — | — |
+| 261223-jya | Piloto sinapsis-marca: sitios externos conectados | 2026-12-23 | bf9096c | [261223-jya-piloto-sinapsis-marca-sitios-externos-co](./quick/261223-jya-piloto-sinapsis-marca-sitios-externos-co/) |
 
 ### Roadmap Evolution
 
