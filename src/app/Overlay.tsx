@@ -21,6 +21,7 @@ import { etiquetaDe } from '../lib/red/historial.ts'
 import type { Paso } from '../lib/red/historial.ts'
 import { Ficha } from './Ficha.tsx'
 import { Historial } from './Historial.tsx'
+import { Loader, Logo } from './Marca.tsx'
 import { MenuLateral, MenuSuperior } from './Menus.tsx'
 
 // Único lector del vocabulario de roles (D-32): un solo cast del JSON.
@@ -278,8 +279,8 @@ export default function Overlay({ estado, mostrado, ady, idx, escena, fase, erro
   return (
     <div className={'overlay' + (itemsHistorial.length > 0 ? ' overlay--historial' : '')}>
       <div className={'cargando' + (fase === 'cargando' ? '' : ' cargando--fuera')} aria-hidden={fase !== 'cargando'} role="status">
-        <span className="cargando__marca">Sinápsis</span>
-        <div className="cargando__barra" />
+        <span className="cargando__texto">Cargando la red</span>
+        <Loader />
       </div>
 
       {/* El panel siempre está maquetado, así el rect que lee el puente no cambia al expandir en escritorio. */}
@@ -305,10 +306,10 @@ export default function Overlay({ estado, mostrado, ady, idx, escena, fase, erro
             )}
           </header>
         )
-        : <h1 className={'floatingTitle' + (estado.enfocado ? ' title-hidden' : '')}>Sinápsis</h1>}
+        : <h1 className={'floatingTitle' + (estado.enfocado ? ' title-hidden' : '')}><Logo /></h1>}
       {/* <a> a propósito: la navegación la coreografía Shell vía navegar(); next/link la saltearía. */}
       {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-      {redNodo && <a className={'marca' + (visible ? ' marca--oculta' : '') + (visible && expandido ? ' marca--expandido' : '')} href="/" onClick={(e) => { e.preventDefault(); navegar('/', 'reemplazo') }}>Sinápsis</a>}
+      {redNodo && <a className={'marca' + (visible ? ' marca--oculta' : '') + (visible && expandido ? ' marca--expandido' : '')} href="/" onClick={(e) => { e.preventDefault(); navegar('/', 'reemplazo') }}><Logo /></a>}
 
       {/* UI-23: la entrada al panel privado. Es un Link de Next (no navegar): /panel sí renderiza y el Shell se queda en esta red.
           `desde=red` hace que Cerrar sea Atrás (Decisión 5 de 04.2-04). */}

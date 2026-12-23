@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 
 import "./globals.css";
+import { Loader } from "./Marca";
 import Shell from "./Shell";
 
 export const metadata: Metadata = {
@@ -24,7 +25,7 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body className="antialiased">
-        <Suspense fallback={<div className="cargando" aria-hidden="true" />}>
+        <Suspense fallback={<div className="cargando" aria-hidden="true"><Loader /></div>}>
           <Shell />
         </Suspense>
         {children}

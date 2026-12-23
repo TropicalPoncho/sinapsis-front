@@ -54,11 +54,25 @@
 }
 
 .cargando { position: fixed; inset: 0; z-index: 200; background: #0a0a0a; display: flex; align-items: center; justify-content: center; }
-.cargando__marca { font-family: 'Briller', Gotham, sans-serif; font-size: 36px; font-weight: 400; animation: pulso 1.5s ease-in-out infinite; }
-.cargando__barra { position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; background: #FF0080; transform-origin: left; animation: barra 2s ease-in-out infinite; }
+.cargando__texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* La hebra acostada (Marca.tsx). La ventana y su contenido se mueven en sentidos opuestos: la hebra queda quieta y lo que viaja es la luz.
+   Los porcentajes del impulso salen del ancho de la ventana (45%): 100/45 = 222.22%. */
+.loader { position: relative; width: clamp(180px, 22vw, 280px); aspect-ratio: 576 / 184; color: #fff; }
+.loader svg { display: block; width: 100%; height: 100%; }
+.loader__base { opacity: .28; height: 100%; }
+.loader__ventana { position: absolute; top: 0; left: 0; width: 45%; height: 100%; overflow: hidden; animation: ventana 1.5s cubic-bezier(.45, .05, .55, .95) infinite alternate;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 35%, #000 65%, transparent); mask-image: linear-gradient(to right, transparent, #000 35%, #000 65%, transparent); }
+.loader__impulso { width: 222.22%; height: 100%; animation: impulso 1.5s cubic-bezier(.45, .05, .55, .95) infinite alternate; }
+/* el segundo hilo hace el mismo recorrido al revés */
+.loader__ventana--vuelta, .loader__ventana--vuelta .loader__impulso { animation-direction: alternate-reverse; }
+.loader__nodo { position: absolute; width: 7%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: currentColor; }
+.loader__nodo--a { left: 33.68%; top: 64.95%; animation: nodo-a 1.5s linear infinite alternate; }
+.loader__nodo--b { left: 66.32%; top: 35.05%; opacity: 0; animation: nodo-b 1.5s linear infinite alternate; }
 .cargando--fuera { opacity: 0; visibility: hidden; transition: opacity .6s, visibility 0s .6s; }
-@keyframes pulso { from { opacity: .4; } to { opacity: 1; } }
-@keyframes barra { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes ventana { from { transform: translateX(-100%); } to { transform: translateX(222.22%); } }
+@keyframes impulso { from { transform: translateX(45%); } to { transform: translateX(-100%); } }
+@keyframes nodo-a { 0%, 38% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes nodo-b { 0%, 50% { opacity: 0; } 62%, 100% { opacity: 1; } }
 
 :where(.panel, .overlay) :is(button, a, .accion, .nav-item):focus-visible { outline: 2px solid #FF0080; outline-offset: 2px; }
 .panel__nombre:focus { outline: none; }
@@ -66,7 +80,10 @@
 @media (prefers-reduced-motion: reduce) {
   .panel { transform: none; transition: opacity .2s, visibility 0s .2s; }
   .panel--visible { transition-delay: 0s; }
-  .panel__contenido, .cargando__marca, .cargando__barra { animation: none; }
+  .panel__contenido, .loader__nodo { animation: none; }
+  /* quieta: el logo acostado, con un nodo lleno y el otro hueco */
+  .loader__base { opacity: 1; }
+  .loader__ventana { display: none; }
 }
 
 /* Acción de panel/lateral: minimalista, sin pill ni glow. .accion es la base (enlaces); Entrar y Expandir la especializan, siempre distintas. */
@@ -203,7 +220,10 @@
 /* La raíz abierta no repite su nombre (ya está en el título fijo): queda solo para lectores de pantalla. */
 .panel__nombre--oculto { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* Título de la red en la que se entró; "Sinápsis" pasa a marca chica arriba a la derecha */
+/* Logo (Marca.tsx): con 1.75em, la altura de sus letras iguala la de las mayúsculas de Briller en el mismo font-size. */
+.logo { display: block; height: 1.75em; width: auto; }
+
+/* Título de la red en la que se entró; el logo pasa a marca chica */
 .tituloRed__red { display: none; }
 /* Chevron del título (D-50): despliega la expansión de la raíz. Sutil; gira al abrir. */
 .tituloRed__desplegar { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
@@ -229,7 +249,7 @@
   /* Mobile no cambia de layout: el título es el nombre de la red (adentro de un área, el área). */
   .tituloRed__entidad { display: none; }
   .tituloRed__red { display: inline; }
-  /* "Sinápsis" es una marca chica abajo hasta que exista logo (G-07). Pisa la regla legada de index.css
+  /* El logo es una marca chica abajo (G-07). Pisa la regla legada de index.css
      (.floatingTitle: left 42% + width 90% + translate(-50%) arrancaba en -3% y cortaba la palabra). */
   .overlay .floatingTitle, .overlay .floatingTitle.title-hidden, .marca {
     position: fixed; top: auto; right: auto; bottom: 16px; left: 16px; transform: none; width: auto;
@@ -243,7 +263,7 @@
 /* Escritorio según las pantallas de diseño: título arriba a la izquierda, menú superior a la derecha
    en la misma fila, lateral como lista de texto bajo el título, panel al lado sin huecos. */
 @media (min-width: 801px) {
-  .overlay .floatingTitle, .overlay .floatingTitle.title-hidden { position: fixed; top: 20px; left: 24px; transform: none; width: auto; min-height: 0; max-height: none; overflow: visible; margin: 0; font-size: 32px; }
+  .overlay .floatingTitle, .overlay .floatingTitle.title-hidden { position: fixed; top: 14px; left: 24px; transform: none; width: auto; min-height: 0; max-height: none; overflow: visible; margin: 0; font-size: 32px; }
   .marca { top: auto; bottom: 24px; right: 24px; }
   .floatingMenu { top: 24px; left: auto; right: 24px; transform: none; justify-content: flex-end; }
   /* align-items: stretch (no flex-start): la rama necesita heredar el 100% del ancho del
