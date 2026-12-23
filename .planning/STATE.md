@@ -5,10 +5,10 @@ current_phase: "04.2"
 current_phase_name: Cuentas y carga desde la web
 status: executing
 stopped_at: Completed 04.1-07-PLAN.md (cierre de las fases 4 y 4.1)
-last_updated: "2026-11-27T21:27:06.810Z"
+last_updated: "2026-12-23T17:24:48.272Z"
 last_activity: 2026-11-27
 last_activity_desc: Phase 04.2 execution started
-state_head: 7a07934f1feabe65587b98d262fd07d9a22ef3c1
+state_head: bf9096cd556291296b6197165142935dfba20c70
 progress:
   total_phases: 7
   completed_phases: 5
@@ -191,6 +191,7 @@ None yet.
 |---|-------------|------|--------|-----------|
 | 261126-owv | Ryzomatica v2 ajustada antes de publicar: sin recta entre raíces, raíces con su forma, caminos dominantes, grosor al centro, mini de un soma | 2026-11-26 | 035c0a4 | [261126-owv-ryz3-ryzomatica-v2-ajustada-antes-de-pub](./quick/261126-owv-ryz3-ryzomatica-v2-ajustada-antes-de-pub/) |
 | 2 | fast: la red de una obra o un evento no muestra el área que la contiene (Obras, Laboratorios) | 2026-11-26 | db8e3de | — |
+| 261223-jya | Piloto sinapsis-marca: sitios externos conectados | 2026-12-23 | bf9096c | [261223-jya-piloto-sinapsis-marca-sitios-externos-co](./quick/261223-jya-piloto-sinapsis-marca-sitios-externos-co/) |
 
 ### Roadmap Evolution
 
