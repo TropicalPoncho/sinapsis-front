@@ -2,6 +2,7 @@
 // para que la misma regla dé el mismo texto en los dos bordes. Puro: sin fs ni efectos; importar.ts lo carga con strip-types.
 // Los mensajes van sin prefijo de archivo ni de línea: el import se lo pone, las acciones los muestran tal cual.
 import { HTML } from './detalle.ts'
+import { CONTROLES, controlesDe, FORMAS } from './formas.ts'
 import { vigenciaOk } from './fechas.ts'
 
 export const NODE_TYPES = new Set(['ENTIDAD', 'OBRA', 'EVENTO', 'AGRUPACION'])
@@ -27,7 +28,7 @@ export const PALETA = ['#8AE2C8', '#578CCB', '#9900FF', '#FF0074', '#FFBC00', '#
 const SHAPES_POR_TIPO: Record<string, string[]> = {
   ENTIDAD: ['Marble', 'Perlin', 'CrossedLines', 'Lights', 'Twist'],
   OBRA: ['Perlin', 'Marble', 'CrossedLines'],
-  EVENTO: ['Wave Line', 'Twist', 'Lights', 'Fire'],
+  EVENTO: ['Twist', 'Lights', 'Fire'],
   AGRUPACION: ['Twist', 'CrossedLines', 'Perlin Noise', 'Lights'],
 }
 
@@ -38,22 +39,9 @@ const SHAPES_POR_TIPO: Record<string, string[]> = {
 // Los tipos que el motor tiene registrados con `static type`. Validar acá evita que un nombre
 // mal escrito llegue a runtime, donde ThreeObjectManager tira "Invalid ThreeObject Class type"
 // y el nodo simplemente no se dibuja.
-export const SHAPES_VALIDAS = new Set([
-  'BlackHole', 'CrossedLines', 'Fire', 'Image', 'Lights', 'Lines', 'Marble', 'Noise', 'Particles',
-  'Perlin', 'Perlin Noise', 'Portal', 'SimpleText', 'Text', 'Twist', 'Wave Line',
-])
+export const SHAPES_VALIDAS = new Set(Object.keys(FORMAS))
 
-// Controles numéricos del editor de forma (viz_params, escalares): rango, valor por defecto y en qué formas tienen efecto (sin
-// `formas` = en todas). Los usan el editor, la acción que guarda y la vista previa, para que no diverjan.
-const ANIMADAS = ['BlackHole', 'CrossedLines', 'Fire', 'Lights', 'Marble', 'Perlin', 'Perlin Noise', 'Portal', 'Twist', 'Wave Line']
-export const CONTROLES: { clave: string; etiqueta: string; min: number; max: number; paso: number; defecto: number; formas?: string[] }[] = [
-  { clave: 'size', etiqueta: 'Tamaño', min: 0.5, max: 2, paso: 0.1, defecto: 1 },
-  { clave: 'speed', etiqueta: 'Velocidad', min: 0, max: 0.25, paso: 0.005, defecto: 0.05, formas: ANIMADAS },
-  { clave: 'lineCount', etiqueta: 'Cantidad de líneas', min: 10, max: 200, paso: 5, defecto: 70, formas: ['CrossedLines'] },
-  { clave: 'ringCount', etiqueta: 'Cantidad de anillos', min: 1, max: 8, paso: 1, defecto: 4, formas: ['BlackHole'] },
-  { clave: 'openingWidth', etiqueta: 'Ancho de la abertura', min: 6, max: 20, paso: 1, defecto: 11, formas: ['Portal'] },
-]
-export const controlesDe = (shape: string) => CONTROLES.filter((c) => !c.formas || c.formas.includes(shape))
+export { CONTROLES, controlesDe }
 
 // Lo que el editor manda (texto) como escalares dentro de rango; lo vacío o ajeno a la forma no se toca.
 export function escalaresDe(shape: string, campos: Record<string, string>): Record<string, number> {

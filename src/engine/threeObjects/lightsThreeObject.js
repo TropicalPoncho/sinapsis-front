@@ -22,11 +22,11 @@ export class LightsThreeObject extends ThreeObject  {
         // siempre — ahora salen del color curado (frecuenciasDeColor).
         const { colorR, colorG, colorB } = frecuenciasDeColor(node.color);
         this.localUniforms = {
-            weight: { type: "f", value: 3 },
+            weight: { type: "f", value: node.lightsStrength ?? 3 },
             colorR: { type: "f", value: colorR },
             colorG: { type: "f", value: colorG },
             colorB: { type: "f", value: colorB },
-            colorChange: { type: "f", value: 2},
+            colorChange: { type: "f", value: node.colorChange ?? 2},
         };
 
         if(node.style){

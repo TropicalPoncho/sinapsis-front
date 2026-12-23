@@ -30,7 +30,10 @@ export class ParticlesThreeObject extends ThreeObject {
         
         // Tinte por nodo: antes siempre blanco (el color de viz_params no llegaba a esta forma).
         this._tinte = new THREE.Color(node.color ?? 0xffffff);
-        const rX = this.r ?? node.particlesSize;
+        this.minDistance = node.connectionDistance ?? this.minDistance;
+        this.maxConnections = node.maxConnections ?? this.maxConnections;
+        this.maxParticleCount = Math.round(node.particleCount ?? this.maxParticleCount);
+        const rX = node.cloudSize ?? this.r;
         const rY = rX;
         const rZ = rX;
         this.rHalf = rX / 2;;

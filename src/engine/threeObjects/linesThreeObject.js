@@ -12,11 +12,11 @@ export class LinesThreeObject extends ThreeObject {
         const uniformColor = node.color ?? ThreeObject.colorsArray[2];
         const uniforms = {
             amplitude: { value: 7 },
-            opacity: { value: 0.3 },
+            opacity: { value: node.meshOpacity ?? 0.3 },
             color: { value: new THREE.Color(uniformColor) }
         };
 
-        const detail = Math.max(1, Math.min(3, this.segmentWidth || 1)); // reduce subdivisiones
+        const detail = node.meshDetail ?? Math.max(1, Math.min(3, this.segmentWidth || 1)); // reduce subdivisiones
         const geometryKey = `lines-${this.size}-${detail}`;
         const geometry = ThreeObject.getSharedGeometry(geometryKey, () => {
             const geo = new THREE.IcosahedronGeometry(this.size, detail);

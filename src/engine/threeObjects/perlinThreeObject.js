@@ -47,17 +47,25 @@ export class PerlinThreeObject extends ThreeObject{
             onBeforeCompile: shader => {
                 shader.uniforms.time = this.globalUniforms.time;
                 shader.uniforms.bloom = localUniforms.bloom;
+                shader.uniforms.spikeLength = { value: node.spikeLength ?? 2 };
+                shader.uniforms.spikeCount = { value: node.spikeCount ?? 3 };
+                shader.uniforms.spikeWidth = { value: node.spikeWidth ?? 1 };
                 shader.uniforms.color1 = localUniforms.color1;
                 shader.uniforms.color2 = localUniforms.color2;
                 shader.vertexShader = `
                 uniform float time;
+                uniform float spikeLength;
+                uniform float spikeCount;
+                uniform float spikeWidth;
                 varying vec3 rPos;
                 ${noiseFS}
                 float tnoise(vec3 p){
                     return cnoise(vec4(p, time));
                 }
                 vec3 getPos(vec3 p){
-                    return p * (4. + tnoise(p * 3.) * 2.);
+                    float n = tnoise(p * spikeCount);
+                    // exponente > 1 afina las puntas, < 1 las ensancha
+                    return p * (4. + sign(n) * pow(abs(n), 1. / spikeWidth) * spikeLength);
                 }
                 ${shader.vertexShader}
                 `.replace(

@@ -91,8 +91,9 @@ export function adaptarSubgrafo(subgrafo, tiposValidos = ThreeObjectManager.getT
         if (nodo.thumb) node.img = urlDeAsset(nodo.thumb);
         // `size` es un multiplicador: entra como `escala` porque `size` es la medida base interna de cada forma
         if (nodo.vizParams?.size !== undefined) node.escala = nodo.vizParams.size;
-        for (const clave of ['lineCount', 'ringCount', 'openingWidth']) {
-            if (nodo.vizParams?.[clave] !== undefined) node[clave] = nodo.vizParams[clave];
+        // Los controles propios de cada forma (ver FORMAS en lib/red/formas.ts) viajan tal cual; cada forma lee el suyo.
+        for (const [clave, valor] of Object.entries(nodo.vizParams ?? {})) {
+            if (typeof valor === 'number' && clave !== 'size' && !(clave in node)) node[clave] = valor;
         }
 
         return node;

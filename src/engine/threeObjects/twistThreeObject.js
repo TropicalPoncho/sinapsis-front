@@ -19,15 +19,15 @@ export class TwistThreeObject extends ThreeObject  {
         // frecuencias multiplican el ritmo del distorsión — aunque `this.speed` esté bajo, con las
         // originales el patrón igual se veía muy agitado (root de la queja "sigue tan rápida").
         this.uniforms = {
-            uNoiseStrength: { type: "f", value: 4 },
-            uNoiseDensity: { type: "f", value: 2.5 },
-            uIntensity: { type: "f", value: 1.5 },
-            uFrequency: { type: "f", value: 1 },
-            uAmplitude: { type: "f", value: 2 },
+            uNoiseStrength: { type: "f", value: node.noiseStrength ?? 4 },
+            uNoiseDensity: { type: "f", value: node.noiseDensity ?? 2.5 },
+            uIntensity: { type: "f", value: node.intensity ?? 1.5 },
+            uFrequency: { type: "f", value: node.frequency ?? 1 },
+            uAmplitude: { type: "f", value: node.amplitude ?? 2 },
             uBrightness: { value: new THREE.Vector3(c.r, c.g, c.b) },
-            uContrast: { value: new THREE.Vector3(0.5, 0.5, 0.5) },
-            uOscilation: { value: new THREE.Vector3(2, 1, 0) },
-            uPhase: { value: new THREE.Vector3(0.3, 0.6, 0.2) }
+            uContrast: { value: new THREE.Vector3(node.contrastR ?? 0.5, node.contrastG ?? 0.5, node.contrastB ?? 0.5) },
+            uOscilation: { value: new THREE.Vector3(node.oscillationR ?? 2, node.oscillationG ?? 1, node.oscillationB ?? 0) },
+            uPhase: { value: new THREE.Vector3(node.phaseR ?? 0.3, node.phaseG ?? 0.6, node.phaseB ?? 0.2) }
         };
 
         if(node.style){

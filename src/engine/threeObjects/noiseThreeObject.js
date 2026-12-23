@@ -23,7 +23,7 @@ export class NoiseThreeObject extends ThreeObject  {
             heightSegments
         ));
 
-        const material = new THREE.MeshStandardMaterial({ color: node.color ?? 0xffffff, roughness: 0.6 });
+        const material = new THREE.MeshStandardMaterial({ color: node.color ?? 0xffffff, roughness: node.surfaceRoughness ?? 0.6 });
 
         this.mesh.add(new THREE.Mesh(geometry, material));
     }

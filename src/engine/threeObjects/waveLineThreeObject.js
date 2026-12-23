@@ -24,14 +24,14 @@ export class WaveLineThreeObject extends ThreeObject  {
             colorR: { type: "f", value: colorR },
             colorG: { type: "f", value: colorG },
             colorB: { type: "f", value: colorB },
-            colorChange: { type: "f", value: 2},
+            colorChange: { type: "f", value: node.colorChange ?? 2},
             u_pointsize: { type: "f", value: 2 },
-            u_noise_freq_1: { type: "f", value: 3},
-            u_noise_amp_1: { type: "f", value: .2},
-            u_spd_modifier_1: { type: "f", value: 1},
-            u_noise_freq_2: { type: "f", value: 2},
-            u_noise_amp_2: { type: "f", value: .3},
-            u_spd_modifier_2: { type: "f", value: .8},
+            u_noise_freq_1: { type: "f", value: node.waveNoiseFrequency1 ?? 3},
+            u_noise_amp_1: { type: "f", value: node.waveNoiseAmplitude1 ?? .2},
+            u_spd_modifier_1: { type: "f", value: node.waveNoiseSpeed1 ?? 1},
+            u_noise_freq_2: { type: "f", value: node.waveNoiseFrequency2 ?? 2},
+            u_noise_amp_2: { type: "f", value: node.waveNoiseAmplitude2 ?? .3},
+            u_spd_modifier_2: { type: "f", value: node.waveNoiseSpeed2 ?? .8},
             amplitude: { type: "f", value: .2},
             waveLength: { type: "f", value: 2},
             weedHeight: { type: "f", value: 100},
@@ -145,8 +145,9 @@ export class WaveLineThreeObject extends ThreeObject  {
 
         const segmentsX = 100;
         const segmentsY = 32;
-        const geometryKey = `wave-line-4-4-${segmentsX}-${segmentsY}`;
-        const geometry = ThreeObject.getSharedGeometry(geometryKey, () => new THREE.PlaneGeometry(4, 4, segmentsX, segmentsY));
+        const [ancho, alto] = [node.waveWidth ?? 4, node.waveHeight ?? 4];
+        const geometryKey = `wave-line-${ancho}-${alto}-${segmentsX}-${segmentsY}`;
+        const geometry = ThreeObject.getSharedGeometry(geometryKey, () => new THREE.PlaneGeometry(ancho, alto, segmentsX, segmentsY));
 
         this.mesh.add(new THREE.Mesh(geometry, material));
         

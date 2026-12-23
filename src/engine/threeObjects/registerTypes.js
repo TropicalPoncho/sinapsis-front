@@ -17,13 +17,16 @@ import { ParticlesThreeObject } from './particlesThreeObject.js';
 import { PerlinNoiseThreeObject } from './perlinNoiseThreeObject.js';
 import { PerlinThreeObject } from './perlinThreeObject.js';
 import { PortalThreeObject } from './portalThreeObject.js';
+import { SpikeStarThreeObject } from './spikeStarThreeObject.js';
+import { StripedOrbThreeObject } from './stripedOrbThreeObject.js';
+import { LoopKnotThreeObject } from './loopKnotThreeObject.js';
 import { SimpleTextThreeObject } from './simpleTextThreeObject.js';
 import { TextThreeObject } from './textThreeObject.js';
 import { TwistThreeObject } from './twistThreeObject.js';
 import { WaveLineThreeObject } from './waveLineThreeObject.js';
 
 const types = [
-    BlackHoleThreeObject, PortalThreeObject,
+    BlackHoleThreeObject, PortalThreeObject, SpikeStarThreeObject, StripedOrbThreeObject, LoopKnotThreeObject,
     CrecimientoThreeObject, CrossedLinesThreeObject, FireThreeObject, ImageThreeObject, LightsThreeObject,
     LinesThreeObject, LinkThreeObject, MarbleThreeObject, NoiseThreeObject,
     ParticlesThreeObject, PerlinNoiseThreeObject, PerlinThreeObject,
