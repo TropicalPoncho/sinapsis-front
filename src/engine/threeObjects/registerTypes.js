@@ -5,6 +5,7 @@
 import { ThreeObjectManager } from './ThreeObjectManager.js';
 import { BlackHoleThreeObject } from './blackHoleThreeObject.js';
 import { CrecimientoThreeObject } from './crecimientoThreeObject.js';
+import { CymaticsThreeObject } from './cymaticsThreeObject.js';
 import { CrossedLinesThreeObject } from './crossedLinesThreeObject.js';
 import { FireThreeObject } from './fireThreeObject.js';
 import { ImageThreeObject } from './imageThreeObject.js';
@@ -26,7 +27,7 @@ import { TwistThreeObject } from './twistThreeObject.js';
 import { WaveLineThreeObject } from './waveLineThreeObject.js';
 
 const types = [
-    BlackHoleThreeObject, PortalThreeObject, SpikeStarThreeObject, StripedOrbThreeObject, LoopKnotThreeObject,
+    BlackHoleThreeObject, PortalThreeObject, SpikeStarThreeObject, StripedOrbThreeObject, LoopKnotThreeObject, CymaticsThreeObject,
     CrecimientoThreeObject, CrossedLinesThreeObject, FireThreeObject, ImageThreeObject, LightsThreeObject,
     LinesThreeObject, LinkThreeObject, MarbleThreeObject, NoiseThreeObject,
     ParticlesThreeObject, PerlinNoiseThreeObject, PerlinThreeObject,

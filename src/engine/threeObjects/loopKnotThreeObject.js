@@ -21,7 +21,8 @@ export class LoopKnotThreeObject extends ThreeObject {
                 return new THREE.Vector3(radio * Math.cos(abre), radio * Math.sin(abre), this.size * 0.28 * torsion * Math.sin(a * 2 + i)).applyEuler(giro);
             }) };
         });
-        this.giro = trazos(curvas, this.size * 0.018 * (node.strokeWidth ?? 1), node.color);
+        this.giro = trazos(curvas, this.size * 0.018 * (node.strokeWidth ?? 1), node.color,
+            new THREE.Color(node.color ?? 0xffffff).offsetHSL(0.33, 0, 0.1)); // el otro extremo: el mismo color corrido en la rueda
         this.mesh.add(this.giro);
         this.agregarHitbox(this.size);
     }

@@ -29,6 +29,12 @@ export const FORMAS: Record<string, Forma> = {
   ] },
   BlackHole: { nombre: 'Agujero negro', animada: true, controles: [
     c('ringCount', 'Cantidad de anillos', 1, 8, 1, 4),
+    c('ringWave', 'Ondulación de los anillos', 0, 3, 0.1, 1),
+  ] },
+  Cymatics: { nombre: 'Cimática', animada: true, controles: [
+    c('symmetryCount', 'Pétalos', 2, 12, 1, 6),
+    c('ringCount', 'Anillos', 1, 8, 1, 3),
+    c('grainCount', 'Cantidad de granos', 1000, 12000, 500, 5000),
   ] },
   CrossedLines: { nombre: 'Líneas cruzadas', animada: true, controles: [
     c('lineCount', 'Cantidad de líneas', 10, 200, 5, 70),

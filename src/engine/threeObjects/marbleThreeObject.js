@@ -120,10 +120,8 @@ export class MarbleThreeObject extends ThreeObject  {
                  */
                 vec3 displacePoint(vec3 p, float strength) {
                     vec2 uv = equirectUv(normalize(p));
-                    // x8: time es chico a propósito ahora (speed compartido, bajado a pedido
-                    // para el resto de las formas) — sin este multiplicador el scroll de la
-                    // textura era casi imperceptible acá específicamente.
-                    vec2 scroll = vec2(time * 8.0, 0.);
+                    // factor chico: la textura no puede avanzar más de media vuelta por cuadro o la velocidad deja de notarse
+                    vec2 scroll = vec2(time * 0.1, 0.);
                     vec3 displacementA = texture(displacementMap, uv + scroll).rgb; // Upright
                                 vec3 displacementB = texture(displacementMap, uv * FLIP - scroll).rgb; // Upside down
                     

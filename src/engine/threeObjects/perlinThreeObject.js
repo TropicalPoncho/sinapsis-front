@@ -10,7 +10,7 @@ import { parDeTonos } from './colorUtils.js';
 // azar para el envMap (N nodos Perlin = 6N canvases + fillRect en un loop) — es sólo textura de
 // ruido genérica, no hace falta una distinta por nodo. Una sola instancia, compartida.
 let _cubeMap;
-function cubeMapCompartido() {
+export function cubeMapCompartido() {
     return (_cubeMap ??= createCubeMap());
 }
 
