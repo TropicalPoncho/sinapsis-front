@@ -14,6 +14,19 @@ const ETIQUETAS: Record<NodeType, string> = { ENTIDAD: 'Entidades', OBRA: 'Obras
 const LINEAS: Partial<Record<GrupoVinculo, string>> = { PRODUJO: 'Produjo', CORREALIZO: 'Correalizó', COLABORO_EN: 'Colaboró', INTEGRA: 'Integra', INSPIRO: 'Inspiró', OTROS: 'Otros' }
 
 // Buscador y filtro por tipo del home (04.4). El filtro vive en la URL; lo tipeado, acá.
+const ESTILOS = { red: 'Red', plano: 'Plano', neurona: 'Neuronas' } as const
+// El motor lee `?estilo=` una sola vez, al montarse: se captura acá igual (la navegación posterior puede sacar el parámetro) y
+// cambiarlo recarga la página.
+// ponytail: recarga completa; cambiarlo en vivo pide rearmar el layout y los objetos del motor.
+const ESTILO = typeof window === 'undefined' ? 'red' : new URLSearchParams(window.location.search).get('estilo') ?? 'red'
+
+function usarEstilo(estilo: string) {
+  const url = new URL(window.location.href)
+  if (estilo === 'red') url.searchParams.delete('estilo')
+  else url.searchParams.set('estilo', estilo)
+  window.location.assign(url)
+}
+
 export default function Explorar({ ady, tipos, vinculos, vacio, onTipos, onVinculos, onElegir }: {
   ady: Adyacencia
   tipos: NodeType[]
@@ -79,6 +92,14 @@ export default function Explorar({ ady, tipos, vinculos, vacio, onTipos, onVincu
               <i style={{ background: (g !== 'OTROS' && COLOR_POR_TIPO_VINCULO[g]) || COLOR_VINCULO_DEFAULT }} />
               {LINEAS[g]}
             </button>
+          ))}
+        </div>
+      </details>
+      <details className="explorar__vinculos">
+        <summary>{ESTILOS[ESTILO as keyof typeof ESTILOS] ?? ESTILOS.red}</summary>
+        <div role="group" aria-label="Estilo de visualización">
+          {Object.entries(ESTILOS).map(([valor, nombre]) => (
+            <button key={valor} type="button" aria-pressed={valor === ESTILO} onClick={() => usarEstilo(valor)}>{nombre}</button>
           ))}
         </div>
       </details>
