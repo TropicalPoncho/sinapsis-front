@@ -22,7 +22,7 @@ export type GrupoVinculo = TipoVinculo | 'OTROS'
 export const VINCULOS_FILTRABLES: readonly GrupoVinculo[] = ['PRODUJO', 'CORREALIZO', 'COLABORO_EN', 'INTEGRA', 'INSPIRO', 'OTROS']
 const enUrl = (g: GrupoVinculo) => g.toLowerCase().replace('_en', '')
 
-export const TIPOS_FILTRABLES: readonly NodeType[] = ['ENTIDAD', 'OBRA', 'EVENTO', 'AGRUPACION']
+export const TIPOS_FILTRABLES: readonly NodeType[] = ['ENTIDAD', 'OBRA', 'EVENTO']
 
 // Cota PERF-01: tope de nodos por Vista. Con 100 la entrada a Tropical ya iba lenta (cada nodo es
 // un draw call y los puentes suman vínculos); 40 sale de esa medición, reajustar con GPU real.

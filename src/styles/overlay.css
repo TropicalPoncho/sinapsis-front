@@ -424,9 +424,20 @@
 .explorar__vinculos[open] summary { border-color: #FF0080; color: #fff; }
 .explorar__vinculos > div { position: absolute; top: calc(100% + 8px); right: 0; display: flex; flex-direction: column; min-width: 150px; padding: 6px; border-radius: 16px; background: rgba(0,0,0,.85); backdrop-filter: blur(8px); }
 .explorar__vinculos button { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: rgba(255,255,255,.8); font: inherit; text-align: left; cursor: pointer; }
-.explorar__vinculos button:hover, .explorar__vinculos button[aria-pressed="true"] { background: rgba(255,0,128,.2); color: #fff; }
+.explorar__vinculos button:hover { background: rgba(255,0,128,.2); }
+/* Marcada: texto pleno y tilde. Apagada: atenuada, también su color. */
+.explorar__vinculos button[aria-pressed="true"] { color: #fff; }
+.explorar__vinculos button[aria-pressed="true"]::after { content: "✓"; margin-left: auto; padding-left: 12px; color: #FF0080; }
+.explorar__vinculos button[aria-pressed="false"] { color: rgba(255,255,255,.4); }
+.explorar__vinculos button[aria-pressed="false"] i { opacity: .3; }
 .explorar__vinculos i { width: 14px; height: 3px; border-radius: 2px; flex: none; }
 @media (max-width: 800px) { .explorar { top: 60px; left: 12px; right: 12px; } }
+/* Selector de estilo: control segmentado abajo, separado de los filtros. */
+.estilos { position: fixed; z-index: 40; left: 24px; bottom: 24px; display: flex; gap: 2px; padding: 3px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.6); backdrop-filter: blur(8px); }
+.estilos button { min-height: 32px; padding: 0 14px; border: 0; border-radius: 9px; background: none; color: rgba(255,255,255,.7); font: inherit; font-size: 12px; cursor: pointer; }
+.estilos button:hover { color: #fff; }
+.estilos button[aria-pressed="true"] { background: #fff; color: #000; }
+@media (max-width: 800px) { .estilos { left: 50%; transform: translateX(-50%); bottom: 68px; } }
 /* Desde este ancho entra en la misma línea que la palabra Sinapsis (logo de 285px en 24px, centro a 42px); abajo de eso va en su propia fila. */
 @media (min-width: 1140px) {
   .explorar { top: 25px; left: 333px; right: 66px; }

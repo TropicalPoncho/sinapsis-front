@@ -14,7 +14,7 @@ const ETIQUETAS: Record<NodeType, string> = { ENTIDAD: 'Entidades', OBRA: 'Obras
 const LINEAS: Partial<Record<GrupoVinculo, string>> = { PRODUJO: 'Produjo', CORREALIZO: 'Correalizó', COLABORO_EN: 'Colaboró', INTEGRA: 'Integra', INSPIRO: 'Inspiró', OTROS: 'Otros' }
 
 // Buscador y filtro por tipo del home (04.4). El filtro vive en la URL; lo tipeado, acá.
-const ESTILOS = { red: 'Red', plano: 'Plano', neurona: 'Neuronas' } as const
+const ESTILOS = { red: '3D', plano: '2D', neurona: 'Neuronas' } as const
 // El motor lee `?estilo=` una sola vez, al montarse: se captura acá igual (la navegación posterior puede sacar el parámetro) y
 // cambiarlo recarga la página.
 // ponytail: recarga completa; cambiarlo en vivo pide rearmar el layout y los objetos del motor.
@@ -39,6 +39,12 @@ export default function Explorar({ ady, tipos, vinculos, vacio, onTipos, onVincu
   const [q, setQ] = useState('')
   const resultados = buscarNodos(ady.nodos.values(), q)
   const elegir = (id: string) => { setQ(''); onElegir(id) }
+  // Sin filtro se ven todas las líneas, así que se muestran todas marcadas y tocar una la apaga. Lista vacía = todas (también en la URL).
+  const marcados = vinculos.length > 0 ? vinculos : VINCULOS_FILTRABLES
+  const alternar = (g: GrupoVinculo) => {
+    const quedan = VINCULOS_FILTRABLES.filter((x) => (x === g) !== marcados.includes(x))
+    onVinculos(quedan.length === VINCULOS_FILTRABLES.length ? [] : quedan)
+  }
 
   return (
     <div className="explorar">
@@ -78,7 +84,7 @@ export default function Explorar({ ady, tipos, vinculos, vacio, onTipos, onVincu
           </button>
         ))}
       </div>
-      {/* Filtro y referencia de colores a la vez: sin nada marcado se ven todas las líneas. */}
+      {/* Filtro y referencia de colores a la vez. */}
       <details className="explorar__vinculos">
         <summary>Vínculos{vinculos.length > 0 && ` · ${vinculos.length}`}</summary>
         <div role="group" aria-label="Filtrar por tipo de vínculo">
@@ -86,8 +92,8 @@ export default function Explorar({ ady, tipos, vinculos, vacio, onTipos, onVincu
             <button
               key={g}
               type="button"
-              aria-pressed={vinculos.includes(g)}
-              onClick={() => onVinculos(VINCULOS_FILTRABLES.filter((x) => (x === g) !== vinculos.includes(x)))}
+              aria-pressed={marcados.includes(g)}
+              onClick={() => alternar(g)}
             >
               <i style={{ background: (g !== 'OTROS' && COLOR_POR_TIPO_VINCULO[g]) || COLOR_VINCULO_DEFAULT }} />
               {LINEAS[g]}
@@ -95,14 +101,12 @@ export default function Explorar({ ady, tipos, vinculos, vacio, onTipos, onVincu
           ))}
         </div>
       </details>
-      <details className="explorar__vinculos">
-        <summary>{ESTILOS[ESTILO as keyof typeof ESTILOS] ?? ESTILOS.red}</summary>
-        <div role="group" aria-label="Estilo de visualización">
-          {Object.entries(ESTILOS).map(([valor, nombre]) => (
-            <button key={valor} type="button" aria-pressed={valor === ESTILO} onClick={() => usarEstilo(valor)}>{nombre}</button>
-          ))}
-        </div>
-      </details>
+      {/* Aparte de los filtros: esto no cambia qué se ve sino cómo se dibuja. */}
+      <div className="estilos" role="group" aria-label="Estilo de visualización">
+        {Object.entries(ESTILOS).map(([valor, nombre]) => (
+          <button key={valor} type="button" aria-pressed={valor === ESTILO} onClick={() => { if (valor !== ESTILO) usarEstilo(valor) }}>{nombre}</button>
+        ))}
+      </div>
     </div>
   )
 }
