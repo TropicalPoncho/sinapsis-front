@@ -40,9 +40,12 @@ export async function entrarConGoogle(formData: FormData) {
     body: { provider: 'google', callbackURL: destino, errorCallbackURL: destino },
     headers: await headers(),
   })
-  if (!url) redirect(`${destino}?error=1`, RedirectType.replace)
+  if (!url) redirect(con(destino, 'error=1'), RedirectType.replace)
   redirect(url)
 }
+
+// El destino de /conectar ya trae query.
+const con = (destino: string, extra: string) => destino + (destino.includes('?') ? '&' : '?') + extra
 
 const texto = (fd: FormData, k: string) => String(fd.get(k) ?? '')
 const emailDe = (fd: FormData) => {
@@ -76,7 +79,7 @@ export async function entrarConClave(formData: FormData) {
   const destino = destinoDe(formData)
   const email = emailDe(formData)
   const ok = !!email && await llamarAuth('/sign-in/email', { email, password: texto(formData, 'clave') })
-  redirect(ok ? destino : `${destino}?modo=entrar&error=clave`, RedirectType.replace)
+  redirect(ok ? destino : con(destino, 'modo=entrar&error=clave'), RedirectType.replace)
 }
 
 export async function crearCuenta(formData: FormData) {
@@ -86,7 +89,7 @@ export async function crearCuenta(formData: FormData) {
   // El hook de auth.ts exige que callbackURL sea una invitación vigente.
   const ok = !!email && !!nombre && nombre.length <= 80 && !HTML.test(nombre)
     && await llamarAuth('/sign-up/email', { email, name: nombre, password: texto(formData, 'clave'), callbackURL: destino })
-  redirect(ok ? destino : `${destino}?error=cuenta`, RedirectType.replace)
+  redirect(ok ? destino : con(destino, 'error=cuenta'), RedirectType.replace)
 }
 
 // Siempre la misma respuesta, exista o no la cuenta (sin enumeración).

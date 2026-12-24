@@ -2,11 +2,14 @@
 // (proveedor + id externo, UNIQUE en 004), nunca el email. La cuenta no es un nodo: nada de acá viaja en la topología.
 // Dos formas de entrar (D-68): Google y email con contraseña. Resend solo manda la recuperación (y las invitaciones).
 import 'server-only'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { headers } from 'next/headers'
 import { after } from 'next/server'
 import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware, getOAuthState } from 'better-auth/api'
 import { nextCookies } from 'better-auth/next-js'
+import { jwt } from 'better-auth/plugins'
+import { mcp } from '@better-auth/mcp'
 import { pool } from './db'
 import { invitacionValida, tokenDeCallback } from './cuentas/invitacion'
 import { enviarEmail } from './cuentas/email'
@@ -16,6 +19,10 @@ const esAdminEmail = (email: string) => {
   const admin = process.env.ADMIN_EMAIL?.trim().toLowerCase()
   return !!admin && email.toLowerCase() === admin
 }
+
+// El recurso que protege OAuth: el servidor MCP (/api/mcp) de este mismo sitio.
+// El respaldo es para compilar sin entorno (CI, build local): el plugin exige una URL absoluta al cargar el módulo.
+export const RECURSO_MCP = `${process.env.BETTER_AUTH_URL || 'http://localhost:3000'}/api/mcp`
 
 export const auth = betterAuth({
   database: pool,
@@ -71,10 +78,28 @@ export const auth = betterAuth({
       },
     },
   },
-  plugins: [nextCookies()], // último plugin (docs)
+  // `/token` es del plugin jwt: acá los accesos salen solo por el flujo OAuth, con permiso explícito.
+  disabledPaths: ['/token'],
+  plugins: [
+    jwt({ disableSettingJwtHeader: true }),
+    // Claude se registra solo (registro dinámico) y la persona aprueba en /conectar/permitir: registrarse no da acceso a nada.
+    mcp({
+      loginPage: '/conectar', consentPage: '/conectar/permitir', resource: RECURSO_MCP,
+      allowDynamicClientRegistration: true, allowUnauthenticatedClientRegistration: true,
+      // Claude Code vuelve a http://localhost y no declara su tipo; con el default 'web' se lo rechazaría. https sigue valiendo.
+      clientRegistrationDefaultApplicationType: 'native',
+    }),
+    nextCookies(), // último plugin (docs)
+  ],
 })
 
+// Las herramientas MCP llaman a las mismas Server Actions que el Atelier: no hay cookie, la identidad la fija la ruta MCP
+// después de verificar el token. Nada más puede escribir acá.
+export const comoUsuario = new AsyncLocalStorage<string>()
+
 export async function usuarioId(): Promise<string | null> {
+  const porMcp = comoUsuario.getStore()
+  if (porMcp) return porMcp
   const sesion = await auth.api.getSession({ headers: await headers() })
   return sesion?.user.id ?? null
 }

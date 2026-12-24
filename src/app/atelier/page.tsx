@@ -13,6 +13,7 @@ import { validarCrecimiento } from '../../lib/crecimiento/config'
 import { cerrarSesion } from './acciones'
 import Entrar from './Entrar'
 import Cerrar from './Cerrar'
+import Conectadas from './Conectadas'
 import FormNodo, { FormCrear, FormSlug } from './FormNodo'
 import type { Subtipo } from './FormNodo'
 import FormVinculo from './FormVinculo'
@@ -168,7 +169,8 @@ async function ConSesion({ uid, params, deRed }: { uid: string; params: Params; 
           {item('invitaciones', 'Invitaciones')}
           {esAdmin && item('admin', 'Administración')}
         </nav>
-        <form action={cerrarSesion} className="md:mt-auto">
+        <div className="md:mt-auto"><Conectadas uid={uid} /></div>
+        <form action={cerrarSesion}>
           {deRed && <input type="hidden" name="desde" value="red" />}
           <button type="submit" className="px-3 text-xs text-white/60 underline">Cerrar sesión</button>
         </form>

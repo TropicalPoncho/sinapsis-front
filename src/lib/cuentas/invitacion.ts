@@ -26,7 +26,7 @@ export function tokenDeCallback(cb: unknown): string | null {
 // A dónde vuelve quien entra (T-04.2-28, open redirect): solo /atelier o una invitación, escritos tal cual. Comparar el texto
 // crudo, no un URL parseado, deja afuera '//host', esquemas, '..' y barras invertidas sin casos especiales.
 export const destinoEntradaValido = (cb: unknown): cb is string =>
-  typeof cb === 'string' && (cb === '/atelier' || /^\/invitacion\/[A-Za-z0-9_-]{43}$/.test(cb))
+  typeof cb === 'string' && (cb === '/atelier' || /^\/invitacion\/[A-Za-z0-9_-]{43}$/.test(cb) || /^\/conectar\?[\w%.=&+-]+$/.test(cb))
 
 // Condición SQL de una invitación que sirve (alias `i`): sin usar, sin revocar, sin vencer y creada por quien HOY puede invitar a ese
 // nodo (admin o dueñx, la regla de 'invitar' de D-55). Sin lo último, quien perdió el permiso vuelve a entrar con un link guardado.
