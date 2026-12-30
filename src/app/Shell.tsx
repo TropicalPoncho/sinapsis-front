@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { usePathname, useSearchParams } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import CanvasSinapsis from './CanvasSinapsis'
 import Overlay from './Overlay'
 import DebugPanel from './DebugPanel'
@@ -21,7 +21,7 @@ const HOME: EstadoRed = { enfocado: null, red: null, prof: null, semilla: null, 
 // Misma referencia siempre: dejar la red borra lo sumado sin invalidar el memo de la escena.
 const SIN_GUARDAR: string[] = []
 
-const esPrivada = (p: string) => /^\/(atelier|conectar|recuperar|invitacion|privacidad|terminos)(\/|$)/.test(p)
+const esPrivada = (p: string) => /^\/(agenda|atelier|conectar|recuperar|invitacion|privacidad|terminos)(\/|$)/.test(p)
 
 const limiteDe = () => {
   const n = Number(new URLSearchParams(window.location.search).get('limite'))
@@ -42,6 +42,11 @@ export default function Shell() {
   // (aditivo): el botón "Sumar sus obras" se sacó en 261029-hui.
   const [sumados, setSumados] = useState<{ red: string | null; ids: string[] }>({ red: null, ids: SIN_GUARDAR })
   const pathname = usePathname()
+  const router = useRouter()
+  // En el celular la entrada a secas abre la agenda (se scrollea); la red 3D se habilita desde ahí, y no se vuelve a saltar en la visita.
+  useEffect(() => {
+    if (location.pathname === '/' && !location.search && matchMedia('(max-width: 799px)').matches && !sessionStorage.getItem('agendaVista')) router.replace('/agenda')
+  }, [router])
   const search = useSearchParams().toString()
   const panelRef = useRef<HTMLElement | null>(null)
   const tituloRef = useRef<HTMLElement | null>(null)

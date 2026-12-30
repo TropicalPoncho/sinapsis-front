@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Search01FreeIcons } from '@hugeicons/core-free-icons'
 import { buscarNodos } from '../lib/red/busqueda.ts'
@@ -101,6 +102,7 @@ export default function Explorar({ ady, tipos, vinculos, vacio, onTipos, onVincu
           ))}
         </div>
       </details>
+      <Link href="/agenda" className="explorar__agenda">Agenda →</Link>
       {/* Aparte de los filtros: esto no cambia qué se ve sino cómo se dibuja. */}
       <div className="estilos" role="group" aria-label="Estilo de visualización">
         {Object.entries(ESTILOS).map(([valor, nombre]) => (

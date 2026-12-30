@@ -3,7 +3,7 @@
 // campos aparecen lo decide lib/crear/tipos.ts.
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { pedirBorrador } from '../../../lib/borradorRed'
+import { pedirEscena } from '../../../lib/escenaSobreRed'
 import { HIZO, linkWhatsApp, NOMBRE_PASO, soloDigitos, telefonoOk, TIPOS_CREAR, type Tipo } from '../../../lib/crear/tipos'
 import { FORMAS } from '../../../lib/red/formas'
 import type { NodoGrafo, TipoVinculo, VinculoGrafo } from '../../../types/vista'
@@ -126,10 +126,10 @@ export default function Crear({ tipo, subtipos, organizadores, mios }: {
 
   useEffect(() => {
     if (estado.hecho) return
-    const reloj = setTimeout(() => { if (panel.current) pedirBorrador({ ...borrador, enfocado: 'borrador', panel: panel.current }) }, 400)
+    const reloj = setTimeout(() => { if (panel.current) pedirEscena({ ...borrador, enfocado: 'borrador', panel: panel.current }) }, 400)
     return () => clearTimeout(reloj)
   }, [borrador, estado.hecho])
-  useEffect(() => () => pedirBorrador(null), [])
+  useEffect(() => () => pedirEscena(null), [])
 
   const sumar = (nombre: string, n?: { id: string; slug: string }) => setGente((g) =>
     g.some((x) => (n ? x.slug === n.slug : x.nombre === nombre)) ? g
@@ -155,7 +155,7 @@ export default function Crear({ tipo, subtipos, organizadores, mios }: {
         const c = ok && 'clave' in s ? await confirmarSubida(r.id, s.clave, d.label.slice(0, 120)) : null
         if (!c || 'error' in c) r.problemas.push(`El ${t.imagen}: ${c && 'error' in c ? c.error : 'error' in s ? s.error : 'no se pudo subir'}. Probá desde la ficha.`)
       }
-      pedirBorrador(null)
+      pedirEscena(null)
       setEstado({ hecho: r })
     } catch {
       setEstado({ error: 'No se pudo publicar. Fijate en Mis nodos si quedó creado antes de probar de nuevo.' })

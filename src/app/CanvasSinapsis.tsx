@@ -3,7 +3,7 @@
 // Este es el único archivo que ve el framework de UI y el motor a la vez. Cualquier otro
 // import de `src/engine/` desde `src/app/` es un defecto (invariante de CLAUDE.md).
 import { seguirVistaPrevia } from '../lib/vistaPrevia';
-import { seguirBorrador, type Borrador } from '../lib/borradorRed';
+import { seguirEscena, type EscenaSobreRed } from '../lib/escenaSobreRed';
 import { useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import type { Fase } from './Overlay';
@@ -57,7 +57,7 @@ export default function CanvasSinapsis({ ady, idx, estado, escena, llegadaRef, p
   const idsEnEscena = useRef<Set<string>>(new Set());
   const ultimoEnviado = useRef<string | null>(null);
   // El borrador del flujo de creación tapa la Vista mientras dura; `escenaReal` es a lo que se vuelve.
-  const borradorRef = useRef<Borrador>(null);
+  const borradorRef = useRef<EscenaSobreRed>(null);
   const escenaReal = useRef<{ sub: Subgrafo; nodoEnfocado: string | null; raiz: string | null } | null>(null);
   const aspecto = useRef('');
   const adyRef = useRef(ady);
@@ -98,9 +98,10 @@ export default function CanvasSinapsis({ ady, idx, estado, escena, llegadaRef, p
           const sin = { top: 0, right: 0, bottom: 0, left: 0 };
           const panel = borradorRef.current?.panel.getBoundingClientRect();
           if (panel) {
-            return window.innerWidth >= 800
-              ? { ...sin, right: Math.max(0, window.innerWidth - panel.left) }
-              : { ...sin, bottom: Math.max(0, window.innerHeight - panel.top) };
+            if (window.innerWidth < 800) return { ...sin, bottom: Math.max(0, window.innerHeight - panel.top) };
+            return panel.left < window.innerWidth / 2
+              ? { ...sin, left: Math.max(0, panel.right) }
+              : { ...sin, right: Math.max(0, window.innerWidth - panel.left) };
           }
           if (!panelRef.current) return sin; // siempre el rect del panel: el motor decide cuándo aplicarlo (_nodoEnfocado)
           const r = panelRef.current.getBoundingClientRect();
@@ -137,14 +138,15 @@ export default function CanvasSinapsis({ ady, idx, estado, escena, llegadaRef, p
             return;
           }
           const nodos = b.nodos.flatMap((n) => (typeof n === 'string' ? adyRef.current?.nodos.get(n) ?? [] : n));
-          // Color o forma nuevos solo se ven si la escena se rehace entera.
-          const look = JSON.stringify(nodos.map((n) => [n.id, n.vizParams]).filter(([id]) => id === b.enfocado));
-          const transicion = look === aspecto.current ? 'filtrado' : 'reemplazo';
-          aspecto.current = look;
+          // Color o forma nuevos del mismo nodo solo se ven si la escena se rehace entera; cambiar de nodo es un filtrado.
+          const look = JSON.stringify(nodos.find((n) => n.id === b.enfocado)?.vizParams);
+          const [id, previo] = aspecto.current.split('|');
+          const transicion = !aspecto.current || (id === b.enfocado && previo !== look) ? 'reemplazo' : 'filtrado';
+          aspecto.current = `${b.enfocado}|${look}`;
           await motor.setVista({ nodos, vinculos: b.vinculos }, { transicion, nodoEnfocado: b.enfocado, raiz: null });
         }).catch((e) => console.error(e));
       };
-      unsub.push(seguirBorrador((b) => {
+      unsub.push(seguirEscena((b) => {
         if (!b && !borradorRef.current) return;
         borradorRef.current = b;
         pintar.current();
