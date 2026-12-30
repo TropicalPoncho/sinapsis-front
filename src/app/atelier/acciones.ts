@@ -8,12 +8,12 @@ import { redirect, RedirectType } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { auth, usuarioId } from '../../lib/auth'
 import { choca, ID, pool, transaccion } from '../../lib/db'
-import { autorizar, DUENX } from '../../lib/cuentas/autorizar'
-import { topeAlcanzado } from '../../lib/cuentas/limites'
+import { autorizar } from '../../lib/cuentas/autorizar'
+import { altaNodo } from './altaNodo'
 import { destinoEntradaValido } from '../../lib/cuentas/invitacion'
 import { emailValido } from '../../lib/cuentas/csvEmails'
-import { CONTROLES, erroresNodo, escalaresDe, SHAPES_VALIDAS, vizParamsDe } from '../../lib/red/validar'
-import { slugCandidato, slugValido } from '../../lib/red/slugs'
+import { CONTROLES, erroresNodo, escalaresDe, SHAPES_VALIDAS } from '../../lib/red/validar'
+import { slugValido } from '../../lib/red/slugs'
 import { esquemaDe, esquemaDeFicha, HTML, horarioOk, thumbOk, validarDetalle } from '../../lib/red/detalle'
 import type { BloqueDef } from '../../lib/red/detalle'
 import bloquesJson from '../../lib/red/bloques.json'
@@ -166,60 +166,15 @@ export async function guardarNodo(_prev: Estado, formData: FormData): Promise<Es
 }
 
 const TOMADO = 'Ese nickname ya está tomado'
-const libre = async (c: Pick<typeof pool, 'query'>, slug: string) =>
-  !(await c.query('SELECT 1 FROM nodos WHERE slug = $1 UNION ALL SELECT 1 FROM slugs_anteriores WHERE slug = $1', [slug])).rowCount
-
-// Crear un nodo (D-55, PERM-01): cualquier persona con sesión, y queda dueñx en la misma transacción: si falla el permiso, no
-// queda el nodo. El nickname (D-59) es el pedido si es válido y está libre (si está tomado, error: nunca se le da otro distinto
-// del que pidió), o el derivado del label con sufijo -2, -3… hasta uno válido, no reservado y libre en nodos y slugs_anteriores.
 export async function crearNodo(_prev: Estado, formData: FormData): Promise<Estado> {
   const campos = Object.fromEntries(
     ['node_type', 'subtipo', 'label', 'descripcion', 'slug', 'fecha', 'disciplina', 'thumb', 'stub'].map((k) => [k, texto(formData, k)]),
   )
-  const { node_type: nodeType, subtipo, label, descripcion, fecha, disciplina, thumb } = campos
-  const slug = campos.slug.trim()
-
   const uid = await usuarioId()
   if (!uid) return { error: 'Tu sesión venció, volvé a entrar', campos }
-  const id = crypto.randomUUID()
-  try {
-    const errores = erroresNodo({ node_type: nodeType, subtipo, label, descripcion_breve: descripcion, fecha })
-    if (fecha && !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) errores.push('La fecha tiene que ser AAAA-MM-DD')
-    if (thumb && !thumbOk(thumb)) errores.push('La imagen tiene que ser una clave relativa en minúscula (por ejemplo obras/nudo.png)')
-    const slugMal = slug && slugValido(slug)
-    if (slugMal) errores.push(slugMal)
-    if (subtipo.trim() && !(await pool.query('SELECT 1 FROM subtipos WHERE codigo = $1 AND node_type = $2', [subtipo, nodeType])).rowCount) {
-      errores.push(`El subtipo "${subtipo}" no es de ${nodeType}`)
-    }
-    if (thumb.startsWith(PREFIJO)) errores.push('Un nodo nuevo todavía no tiene imágenes subidas')
-    if (errores.length) return { error: errores.join(' · '), campos }
-    const tope = await topeAlcanzado(pool, uid, 'nodos')
-    if (tope) return { error: tope, campos }
-
-    const error = await transaccion(async (c) => {
-      let final = slug
-      if (slug && !(await libre(c, slug))) return TOMADO
-      for (let i = 1; !slug; i++) {
-        final = slugCandidato(label, i)
-        if (!slugValido(final) && (await libre(c, final))) break
-      }
-      await c.query(
-        `INSERT INTO nodos (id, node_type, subtipo, label, slug, descripcion_breve, thumb, viz_params, is_stub, fecha, disciplina,
-                            created_by, updated_by, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12, now())`,
-        [id, nodeType, subtipo, label.trim(), final, descripcion.trim() || null, thumb || null,
-          JSON.stringify(vizParamsDe(nodeType, id, { thumb })), campos.stub === 'on', fecha || null, disciplina.trim() || null, uid],
-      )
-      await c.query('INSERT INTO permisos (usuario_id, nodo_id, rol, otorgado_por) VALUES ($1, $2, $3, $1)', [uid, id, DUENX])
-      return null
-    })
-    if (error) return { error, campos }
-  } catch (e) {
-    if (choca(e, 'nodos_slug_unico')) return { error: TOMADO, campos }
-    console.error('crearNodo', e)
-    return { error: 'No se pudo crear el nodo', campos }
-  }
-  redirect(`/atelier?nodo=${id}${formData.get('desde') === 'red' ? '&desde=red' : ''}`, RedirectType.replace)
+  const r = await altaNodo(uid, campos)
+  if ('error' in r) return { error: r.error, campos }
+  redirect(`/atelier?nodo=${r.id}${formData.get('desde') === 'red' ? '&desde=red' : ''}`, RedirectType.replace)
 }
 
 // Cambiar el nickname (DATA-12): acción `editar`, así que también editorx. El viejo queda en slugs_anteriores para este nodo
@@ -308,7 +263,7 @@ export async function guardarFicha(_prev: Estado, formData: FormData): Promise<E
       }
       if (filas.length) contenido[def.id] = filas
     }
-    const entradas = Object.fromEntries(['texto', 'url', 'etiqueta'].flatMap((k) => (v(`entradas:${k}`) ? [[k, v(`entradas:${k}`)]] : [])))
+    const entradas = Object.fromEntries(['texto', 'precio', 'url', 'etiqueta'].flatMap((k) => (v(`entradas:${k}`) ? [[k, v(`entradas:${k}`)]] : [])))
     const nuevo = {
       contenido,
       ...(n.node_type === 'EVENTO' && Object.keys(entradas).length > 0 && { entradas }),

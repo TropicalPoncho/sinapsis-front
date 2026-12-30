@@ -229,6 +229,10 @@ async function Nuevo({ deRed, href }: { deRed: boolean; href: Href }) {
         <Link replace href={href({ seccion: 'nodos' })} className="text-xs text-white/60 underline">Mis nodos</Link>
         <h1 className="text-xl">Crear un nodo</h1>
       </header>
+      {/* Obras, eventos y series tienen su flujo sobre la red; el form de abajo queda para personas, grupos y el resto. */}
+      <div className="flex flex-wrap gap-3">
+        {(['evento', 'obra', 'serie'] as const).map((t) => <Link key={t} href={`/atelier/crear?tipo=${t}`} className={ACCION}>✦ Crear {t}</Link>)}
+      </div>
       <FormCrear subtipos={rows} deRed={deRed} />
     </>
   )

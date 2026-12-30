@@ -2,7 +2,9 @@
 // arma el FormData y se completa con lo que ya hay, porque los forms mandan todos los campos y Claude manda los que cambian.
 import { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
-import { crearNodo, guardarFicha, guardarNodo } from '../../app/atelier/acciones'
+import { guardarFicha, guardarNodo } from '../../app/atelier/acciones'
+import { altaNodo } from '../../app/atelier/altaNodo'
+import { buscarNodos } from '../../app/atelier/buscar'
 import { confirmarSubida, pedirSubida } from '../../app/atelier/accionesImagenes'
 import { crearVinculo } from '../../app/atelier/vinculos'
 import { usuarioId } from '../auth'
@@ -85,16 +87,17 @@ export function servidorMcp() {
       fecha: z.string().optional().describe('AAAA-MM-DD'), disciplina: z.string().optional(),
     }),
   }, async (campos) => {
-    try {
-      const r = await crearNodo(null, fd(campos))
-      return resultado(r)
-    } catch (e) {
-      // La acción termina en redirect() al nodo nuevo: en el panel navega, acá trae el id.
-      const id = /\?nodo=([\w-]+)/.exec((e as { digest?: string }).digest ?? '')?.[1]
-      if (!id) throw e
-      return salida({ ok: true, nodoId: id })
-    }
+    const uid = await usuarioId()
+    if (!uid) return falla('Tu sesión venció, volvé a entrar')
+    const r = await altaNodo(uid, Object.fromEntries(Object.entries(campos).filter(([, v]) => v !== undefined)) as Record<string, string>)
+    return 'error' in r ? falla(r.error) : salida({ ok: true, nodoId: r.id })
   })
+
+  s.registerTool('buscarNodos', {
+    description: 'Busca cualquier nodo público de la red por nombre o nickname, para vincularlo (no hace falta que sea tuyo).',
+    inputSchema: z.object({ buscar: z.string().min(2).max(80) }),
+    annotations: { readOnlyHint: true },
+  }, async ({ buscar }) => salida((await buscarNodos(buscar)).nodos))
 
   s.registerTool('editarNodo', {
     description: 'Cambia datos, forma, color o ficha de un nodo tuyo. Mandá solo lo que cambia. Los ids de `ficha` salen de verNodo.',
@@ -103,8 +106,11 @@ export function servidorMcp() {
       fecha: z.string().optional().describe('AAAA-MM-DD'), disciplina: z.string().optional(), color: z.string().optional(), shape: z.string().optional(),
       ficha: z.record(z.string(), z.union([z.string(), z.array(z.object({ etiqueta: z.string(), url: z.string() })).max(10)])).optional()
         .describe('por id de bloque: texto, o lista de enlaces'),
+      horario: z.string().max(40).optional().describe('solo eventos, p. ej. 22:00 a 05:00'),
+      entradas: z.object({ precio: z.string().max(60), texto: z.string().max(280), url: z.string(), etiqueta: z.string().max(60) }).partial().optional()
+        .describe('solo eventos. Para WhatsApp, url = https://wa.me/<número con país>?text=<mensaje codificado>; el número queda público'),
     }),
-  }, async ({ nodoId, ficha, ...cambios }) => {
+  }, async ({ nodoId, ficha, horario, entradas, ...cambios }) => {
     const n = await nodoPropio(nodoId)
     if (!n) return falla(AJENO)
     if (Object.values(cambios).some((v) => v !== undefined)) {
@@ -115,15 +121,15 @@ export function servidorMcp() {
       }))
       if (r?.error) return falla(r.error)
     }
-    if (ficha) {
+    if (ficha || horario !== undefined || entradas) {
       const actual = await nodoPropio(n.id)
       const bloques = bloquesDe(actual!)
-      const ajeno = Object.keys(ficha).find((k) => !bloques.some((b) => b.id === k && b.tipo !== 'galeria'))
+      const ajeno = Object.keys(ficha ?? {}).find((k) => !bloques.some((b) => b.id === k && b.tipo !== 'galeria'))
       if (ajeno) return falla(`El bloque "${ajeno}" no se edita en este nodo`)
       const guardada = (actual!.ficha ?? {}) as { contenido?: Record<string, unknown>; entradas?: Record<string, string>; horario?: string }
-      const contenido = { ...guardada.contenido, ...ficha }
-      const campos: Record<string, unknown> = { nodoId: n.id, version: actual!.version ?? '', horario: guardada.horario }
-      for (const [k, v] of Object.entries(guardada.entradas ?? {})) campos[`entradas:${k}`] = v
+      const contenido: Record<string, unknown> = { ...guardada.contenido, ...ficha }
+      const campos: Record<string, unknown> = { nodoId: n.id, version: actual!.version ?? '', horario: horario ?? guardada.horario }
+      for (const [k, v] of Object.entries({ ...guardada.entradas, ...entradas })) campos[`entradas:${k}`] = v
       for (const b of bloques) {
         const v = contenido[b.id]
         if (typeof v === 'string') campos[`b:${b.id}`] = v

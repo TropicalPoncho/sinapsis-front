@@ -20,7 +20,7 @@ function camposDe(esquema: BloqueDef[], contenido: Record<string, unknown>, entr
     if (def.tipo === 'texto' || def.tipo === 'video') s(`b:${def.id}`, v)
     else if (Array.isArray(v)) v.forEach((f: Fila, i) => Object.entries(f ?? {}).forEach(([k, x]) => s(`b:${def.id}:${i}:${k}`, x)))
   }
-  for (const k of ['texto', 'url', 'etiqueta']) s(`entradas:${k}`, entradas[k])
+  for (const k of ['texto', 'precio', 'url', 'etiqueta']) s(`entradas:${k}`, entradas[k])
   s('horario', horario)
   return c
 }
@@ -88,6 +88,7 @@ export function FormFicha({ nodo, esquema, contenido, entradas, horario }: {
         <fieldset className="flex flex-col gap-2">
           <legend className="text-sm text-white/70">Horario y Entradas</legend>
           {campo('horario', 'Horario (por ejemplo 22–04hs)', { maxLength: 40 })}
+          {campo('entradas:precio', 'Precio (por ejemplo $8.000 o a la gorra)', { maxLength: 60 })}
           {campo('entradas:texto', 'Texto de Entradas', { maxLength: 280 })}
           {campo('entradas:url', 'URL de Entradas (http o https)')}
           {campo('entradas:etiqueta', 'Etiqueta del enlace', { maxLength: 60 })}

@@ -454,3 +454,6 @@ body:has([data-vista-previa]) .overlay { visibility: hidden; }
   .atelier:has([data-vista-previa]) { left: 0; top: 40%; }
   .previa, .previa-flechas { width: 100%; height: 40%; }
 }
+
+/* Creación sobre la red (/atelier/crear): el canvas queda a la vista, sin los controles de la red. */
+body:has(.crear-evento) .overlay { display: none; }

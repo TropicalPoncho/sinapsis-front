@@ -57,6 +57,7 @@ export function Ficha({ nodo, secciones, futuro, nodos, hrefDe, onMiembro }: {
       {futuro && det?.entradas && (
         <section className="desplegable__entradas" aria-labelledby="entradas-t">
           <h3 id="entradas-t" className="desplegable__titulo">Entradas</h3>
+          {det.entradas.precio && <p className="desplegable__texto"><strong>{det.entradas.precio}</strong></p>}
           {det.entradas.texto && <p className="desplegable__texto">{det.entradas.texto}</p>}
           {/* Sinápsis no vende ni cobra (D-44): el llamado es texto y un enlace a quien vende, sin datos de pago ni personales. */}
           {det.entradas.url && <a className="accion" href={det.entradas.url} target="_blank" rel="noopener noreferrer">{det.entradas.etiqueta ?? 'Conseguir entradas'}</a>}

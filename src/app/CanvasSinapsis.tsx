@@ -3,6 +3,7 @@
 // Este es el único archivo que ve el framework de UI y el motor a la vez. Cualquier otro
 // import de `src/engine/` desde `src/app/` es un defecto (invariante de CLAUDE.md).
 import { seguirVistaPrevia } from '../lib/vistaPrevia';
+import { seguirBorrador, type Borrador } from '../lib/borradorRed';
 import { useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import type { Fase } from './Overlay';
@@ -55,6 +56,13 @@ export default function CanvasSinapsis({ ady, idx, estado, escena, llegadaRef, p
   // desencolar, porque la cola descarta intermedias y lo que importa es lo que el motor tiene.
   const idsEnEscena = useRef<Set<string>>(new Set());
   const ultimoEnviado = useRef<string | null>(null);
+  // El borrador del flujo de creación tapa la Vista mientras dura; `escenaReal` es a lo que se vuelve.
+  const borradorRef = useRef<Borrador>(null);
+  const escenaReal = useRef<{ sub: Subgrafo; nodoEnfocado: string | null; raiz: string | null } | null>(null);
+  const aspecto = useRef('');
+  const adyRef = useRef(ady);
+  const pintar = useRef(() => {});
+  useEffect(() => { adyRef.current = ady; });
 
   useEffect(() => { onClickRef.current = onNodoClick; });
   useEffect(() => { onEngineReadyRef.current = onEngineReady; });
@@ -88,6 +96,12 @@ export default function CanvasSinapsis({ ady, idx, estado, escena, llegadaRef, p
       const engine = new SinapsisEngine(ref.current, {
         getAreaSegura: () => {
           const sin = { top: 0, right: 0, bottom: 0, left: 0 };
+          const panel = borradorRef.current?.panel.getBoundingClientRect();
+          if (panel) {
+            return window.innerWidth >= 800
+              ? { ...sin, right: Math.max(0, window.innerWidth - panel.left) }
+              : { ...sin, bottom: Math.max(0, window.innerHeight - panel.top) };
+          }
           if (!panelRef.current) return sin; // siempre el rect del panel: el motor decide cuándo aplicarlo (_nodoEnfocado)
           const r = panelRef.current.getBoundingClientRect();
           // El puente le pasa al motor todo lo que tapa el canvas: el título grande de mobile tapa arriba.
@@ -111,6 +125,30 @@ export default function CanvasSinapsis({ ady, idx, estado, escena, llegadaRef, p
       // El editor de forma del atelier pide la vista previa por acá (el formulario no conoce al motor)
       unsub.push(seguirVistaPrevia((p) => engine.previsualizar(p?.nodo ?? null, p?.elemento)));
       onEngineReadyRef.current?.(engine);
+
+      pintar.current = () => {
+        enCurso.current = enCurso.current.then(async () => {
+          const motor = await motorListo.current; // tipado laxo, como el resto del puente
+          const b = borradorRef.current;
+          if (!b) {
+            const r = escenaReal.current;
+            aspecto.current = '';
+            if (r) await motor.setVista(r.sub, { transicion: 'reemplazo', nodoEnfocado: r.nodoEnfocado, raiz: r.raiz });
+            return;
+          }
+          const nodos = b.nodos.flatMap((n) => (typeof n === 'string' ? adyRef.current?.nodos.get(n) ?? [] : n));
+          // Color o forma nuevos solo se ven si la escena se rehace entera.
+          const look = JSON.stringify(nodos.map((n) => [n.id, n.vizParams]).filter(([id]) => id === b.enfocado));
+          const transicion = look === aspecto.current ? 'filtrado' : 'reemplazo';
+          aspecto.current = look;
+          await motor.setVista({ nodos, vinculos: b.vinculos }, { transicion, nodoEnfocado: b.enfocado, raiz: null });
+        }).catch((e) => console.error(e));
+      };
+      unsub.push(seguirBorrador((b) => {
+        if (!b && !borradorRef.current) return;
+        borradorRef.current = b;
+        pintar.current();
+      }));
 
       unsub.push(engine.on('nodeClick', (n: { id: string }) => onClickRef.current(n.id)));
       // Marca de "la red ya es visible": el LCP del navegador mide el título, no el WebGL.
@@ -195,7 +233,10 @@ export default function CanvasSinapsis({ ady, idx, estado, escena, llegadaRef, p
         const engine = await motorListo.current;
         // `raiz` = la red (de la URL): el motor dibuja el evento que crece como estructura completa solo en su propia red (D-53)
         const raiz = p.estado.red ? idx.idPorSlug.get(p.estado.red) ?? null : null;
-        await engine.setVista(p.sub, { transicion, nodoEnfocado: soloSuma ? undefined : p.enfocadoId, raiz });
+        escenaReal.current = { sub: p.sub, nodoEnfocado: p.enfocadoId, raiz };
+        // Con un borrador arriba la Vista queda anotada y se ve al salir. La topología recién llegada puede traer sus nodos.
+        if (borradorRef.current) pintar.current();
+        else await engine.setVista(p.sub, { transicion, nodoEnfocado: soloSuma ? undefined : p.enfocadoId, raiz });
       } catch (e) {
         console.error(e);
       }

@@ -14,7 +14,7 @@ export type Bloque = { id: string; nombre: string } & (
   | { tipo: 'video'; youtube: string }
   | { tipo: 'enlaces'; enlaces: { etiqueta: string; url: string }[] }
 )
-export interface Entradas { texto?: string; url?: string; etiqueta?: string }
+export interface Entradas { texto?: string; precio?: string; url?: string; etiqueta?: string }
 export interface DetalleNodo { bloques: Bloque[]; entradas?: Entradas }
 
 const TIPOS = new Set<string>(['texto', 'galeria', 'video', 'enlaces'])
@@ -128,9 +128,10 @@ export function validarDetalle(metadata: unknown, porDefecto: BloqueDef[], desca
     else {
       const e = ficha.entradas
       const t = e.texto === undefined ? undefined : texto(e.texto, 280, 'entradas.texto')
+      const precio = e.precio === undefined ? undefined : nombre(e.precio, 60, 'entradas.precio')
       const url = e.url === undefined ? undefined : urlOk(e.url) ? e.url : (d('entradas.url: debe ser http/https'), undefined)
       const etiqueta = url && e.etiqueta !== undefined ? nombre(e.etiqueta, 60, 'entradas.etiqueta') : undefined
-      if (t || url) out.entradas = { ...(t && { texto: t }), ...(url && { url }), ...(etiqueta && { etiqueta }) }
+      if (t || url || precio) out.entradas = { ...(t && { texto: t }), ...(precio && { precio }), ...(url && { url }), ...(etiqueta && { etiqueta }) }
     }
   }
   return out
