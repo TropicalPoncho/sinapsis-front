@@ -85,10 +85,11 @@ export default function Shell() {
   const cargar = useCallback(() => { cargarAdyacencia().then(setAdy).catch(() => setErrTopo(true)) }, [])
   useEffect(() => { cargar() }, [cargar])
   const reintentar = () => { olvidarTopologia(); setErrTopo(false); cargar() }
-  // Al salir de una ruta privada la topología se vuelve a pedir: lo editado en el panel se ve sin recargar la página.
+  // Al salir de una ruta donde se puede editar, la topología se vuelve a pedir: lo editado se ve sin recargar la página.
+  // La agenda solo mira: volver a pedirla ahí redibujaba la red una vez más.
   const previoRef = useRef(pathname)
   useEffect(() => {
-    if (esPrivada(previoRef.current) && !esPrivada(pathname)) { olvidarTopologia(); cargar() }
+    if (esPrivada(previoRef.current) && !previoRef.current.startsWith('/agenda') && !esPrivada(pathname)) { olvidarTopologia(); cargar() }
     previoRef.current = pathname
   }, [pathname, cargar])
 

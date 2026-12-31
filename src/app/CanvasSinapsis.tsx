@@ -59,6 +59,7 @@ export default function CanvasSinapsis({ ady, idx, estado, escena, llegadaRef, p
   // El borrador del flujo de creación tapa la Vista mientras dura; `escenaReal` es a lo que se vuelve.
   const borradorRef = useRef<EscenaSobreRed>(null);
   const escenaReal = useRef<{ sub: Subgrafo; nodoEnfocado: string | null; raiz: string | null } | null>(null);
+  // Vacío = la escena del motor es la Vista; con valor, es la que prestó una pantalla (id enfocado|aspecto).
   const aspecto = useRef('');
   const adyRef = useRef(ady);
   const pintar = useRef(() => {});
@@ -132,6 +133,8 @@ export default function CanvasSinapsis({ ady, idx, estado, escena, llegadaRef, p
           const motor = await motorListo.current; // tipado laxo, como el resto del puente
           const b = borradorRef.current;
           if (!b) {
+            // Si ya hay una navegación encolada, dibuja ella: volver antes a la escena anterior la mostraba de paso.
+            if (pendiente.current || !aspecto.current) return;
             const r = escenaReal.current;
             aspecto.current = '';
             if (r) await motor.setVista(r.sub, { transicion: 'reemplazo', nodoEnfocado: r.nodoEnfocado, raiz: r.raiz });
@@ -215,7 +218,8 @@ export default function CanvasSinapsis({ ady, idx, estado, escena, llegadaRef, p
       // ponytail: la intención de navegación elige la transición; el puente solo corrige el pedido
       // imposible. El motor en aditivo nunca quita: si algo de la escena ya no está, es filtrado.
       const nuevos = new Set(p.sub.nodos.map(n => n.id));
-      let transicion: Transicion = soloSuma ? 'aditivo' : p.transicion;
+      // Sobre una escena prestada no hay nada que conservar (y `idsEnEscena` no la describe): se rehace entera.
+      let transicion: Transicion = aspecto.current && !borradorRef.current ? 'reemplazo' : soloSuma ? 'aditivo' : p.transicion;
       if (transicion === 'aditivo' && [...idsEnEscena.current].some(id => !nuevos.has(id))) transicion = 'filtrado';
       idsEnEscena.current = nuevos;
       ultimoEnviado.current = claveP;
@@ -238,7 +242,10 @@ export default function CanvasSinapsis({ ady, idx, estado, escena, llegadaRef, p
         escenaReal.current = { sub: p.sub, nodoEnfocado: p.enfocadoId, raiz };
         // Con un borrador arriba la Vista queda anotada y se ve al salir. La topología recién llegada puede traer sus nodos.
         if (borradorRef.current) pintar.current();
-        else await engine.setVista(p.sub, { transicion, nodoEnfocado: soloSuma ? undefined : p.enfocadoId, raiz });
+        else {
+          aspecto.current = '';
+          await engine.setVista(p.sub, { transicion, nodoEnfocado: soloSuma ? undefined : p.enfocadoId, raiz });
+        }
       } catch (e) {
         console.error(e);
       }
